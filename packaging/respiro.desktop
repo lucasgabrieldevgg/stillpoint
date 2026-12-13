@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Respiro
+GenericName=Memory pressure manager
+Name[pt_BR]=Respiro
+GenericName[pt_BR]=Gerenciador de pressão de memória
+Comment=Keeps the computer breathing when memory runs short
+Comment[pt_BR]=Mantém o computador respirando quando a memória aperta
+Exec=respiro
+TryExec=respiro
+Icon=respiro
+Terminal=false
+Categories=System;Monitor;
+Keywords=memory;ram;swap;performance;lag;
+StartupNotify=true
+StartupWMClass=Respiro

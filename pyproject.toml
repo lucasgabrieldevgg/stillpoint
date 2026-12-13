@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "respiro"
+version = "0.1.0"
+description = "Memory pressure manager: protects the app in focus, brakes heavy idle apps, pauses what you forgot. Everything reversible."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Márcia", email = "lucasgabrieldevgg@users.noreply.github.com" }]
+keywords = ["memory", "cgroup", "psi", "linux", "xfce", "performance", "system"]
+classifiers = [
+  "Environment :: X11 Applications :: GTK",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Monitoring",
+  "Topic :: System :: Systems Administration",
+]
+# Linux: GTK 3 through PyGObject (packaged by the distro, not pip-installed).
+# Windows: PySide6, only needed for the Windows port.
+dependencies = []
+
+[project.optional-dependencies]
+windows = ["PySide6>=6.5"]
+
+[project.urls]
+Homepage = "https://github.com/lucasgabrieldevgg/respiro"
+Issues = "https://github.com/lucasgabrieldevgg/respiro/issues"
+
+[project.scripts]
+# The Linux launcher lives in packaging/ (it does not need an interpreter shim);
+# this entry point exists for pip installs on both systems.
+respiro = "respiro.app:main"
+
+[tool.setuptools]
+packages = ["respiro", "respiro.win"]
+
+[tool.setuptools.package-data]
+respiro = ["data/fonts/*", "data/img/*"]

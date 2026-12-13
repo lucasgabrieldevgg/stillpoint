@@ -1,0 +1,757 @@
+"""Janela principal do Respiro — desenhada à mão (GTK3 + Cairo), sem tema do sistema.
+
+Tese visual: "o fôlego do computador". Um indicador grande de trava (PSI) respira em anel,
+a memória vira uma faixa fina e honesta, e os apps aparecem como linhas com barra de PSS
+real e uma ação principal por linha. Uma cor de acento só (menta). Nada de enfeite.
+"""
+from __future__ import annotations
+
+import math
+import os
+from dataclasses import dataclass
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("cairo", "1.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
+
+from . import theme  # noqa: E402
+from .collector import App, Snapshot, snapshot, ProcCache, UNLIMITED  # noqa: E402
+from .director import Director, Regras, decisoes_recentes, janelas_ativas  # noqa: E402
+from .manager import Manager  # noqa: E402
+
+MB = 1 << 20
+
+
+def gb(kb: int | float) -> str:
+    v = kb / 1024 / 1024
+    if v >= 10:
+        return f"{v:.1f} GB"
+    if v >= 1:
+        return f"{v:.2f} GB"
+    return f"{kb / 1024:.0f} MB"
+
+
+def mb(kb: int | float) -> str:
+    v = kb / 1024
+    return f"{v:.0f} MB" if v < 1000 else f"{v / 1024:.1f} GB"
+
+
+class Gauge(Gtk.DrawingArea):
+    """Anel de pressão: o quanto o sistema está travando agora (PSI full)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.value = 0.0     # 0–100
+        self.pulse = 0.0     # 0–1 animação de "respirar"
+        self.avail = 0
+        self.total = 0
+        self.swap_pct = 0.0
+        self.disk_pct = 0.0
+        self.set_size_request(212, 224)
+        self._tick = 0
+        GLib.timeout_add(80, self._animate)
+
+    def _animate(self) -> bool:
+        self._tick += 1
+        # respiração lenta (1 ciclo ~ 3,2 s), amplitude proporcional à pressão
+        self.pulse = 0.5 + 0.5 * math.sin(self._tick * 0.08)
+        self.queue_draw()
+        return True
+
+    def update(self, s: Snapshot) -> None:
+        self.value = max(s.mem_psi.full_avg10, s.mem_psi.some_avg10 * 0.6)
+        self.avail = s.mem.available_kb
+        self.total = s.mem.total_kb
+        self.swap_pct = s.mem.swap_pct
+        self.disk_pct = s.io_psi.full_avg10
+        self.queue_draw()
+
+    def _text(self, cr, x, y, txt, size, color, weight=1, family="Inter", anchor="middle"):
+        cr.select_font_face(family, 0, weight)
+        cr.set_font_size(size)
+        ext = cr.text_extents(txt)
+        if anchor == "middle":
+            x -= ext.width / 2 + ext.x_bearing
+        elif anchor == "end":
+            x -= ext.width + ext.x_bearing
+        cr.set_source_rgb(*color)
+        cr.move_to(x, y)
+        cr.show_text(txt)
+        return ext
+
+    def do_draw(self, cr) -> None:
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        cx, cy, r = w / 2, (h - 14) / 2, min(w, h - 14) / 2 - 26
+        v = max(0.0, min(100.0, self.value))
+        color = theme.pressure_color(v)
+
+        # trilha
+        cr.set_line_width(14)
+        cr.set_line_cap(1)
+        cr.set_source_rgb(*theme.with_alpha(theme.C.border, 1.0))
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
+
+        # halo respirando (só quando há pressão)
+        if v > 3:
+            halo = theme.with_alpha(color, 0.07 + 0.10 * self.pulse * min(1.0, v / 40))
+            cr.set_source_rgb(*halo)
+            cr.arc(cx, cy, r - 2, 0, 2 * math.pi)
+            cr.set_line_width(22)
+            cr.stroke()
+
+        # arco de valor (começa no topo, sentido horário)
+        frac = v / 100.0
+        start = -math.pi / 2
+        cr.set_source_rgb(*color)
+        cr.set_line_width(14)
+        if frac > 0.002:
+            cr.arc(cx, cy, r, start, start + 2 * math.pi * frac)
+            cr.stroke()
+        # ponta arredondada
+        ex = cx + r * math.cos(start + 2 * math.pi * frac)
+        ey = cy + r * math.sin(start + 2 * math.pi * frac)
+        if frac > 0.002:
+            cr.arc(ex, ey, 7, 0, 2 * math.pi)
+            cr.fill()
+
+        # número grande
+        estado = "sem trava" if v < 5 else "leve" if v < 15 else "atenção" if v < 35 else "travando"
+        disp = gb(self.avail)
+        # texto central: o conjunto inteiro é centrado no anel (não cada linha)
+        linhas = [(f"{v:.0f}%", 40, theme.C.text, 1, "Inter"),
+                  (estado, 11, color, 0, "Inter")]
+        alturas = [t * 0.92 for (_, t, *_r) in linhas]     # altura aproximada de cada linha
+        total = sum(alturas) + 10 * (len(linhas) - 1)
+        y = cy - total / 2
+        for (txt, tam, cor, peso, fam), alt in zip(linhas, alturas):
+            y += alt
+            self._text(cr, cx, y, txt, tam, cor, weight=peso, family=fam)
+            y += 10
+        # a palavra fica logo acima do conjunto número + estado (não mais no meio dele)
+        self._text(cr, cx, cy - total / 2 - 9, "trava agora", 10, theme.C.text_dim, family="Inter Display")
+        self._text(cr, cx, cy + r + 16, f"{disp} livres de {gb(self.total)}", 11, theme.C.text_muted)
+
+    do_draw = do_draw
+
+
+class Spark(Gtk.DrawingArea):
+    """Mini histórico da trava (últimos ~2 min), para não julgar por um piscar."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.values: list[float] = []
+        self.set_size_request(-1, 40)
+
+    def push(self, v: float) -> None:
+        self.values.append(v)
+        del self.values[:-150]
+        self.queue_draw()
+
+    def do_draw(self, cr) -> None:
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        if len(self.values) < 2:
+            return
+        n = len(self.values)
+        step = w / max(1, n - 1)
+        cr.set_line_width(1.6)
+        cr.set_line_cap(1)
+        cr.set_source_rgb(*theme.C.border)
+        cr.move_to(0, h - 6)
+        cr.line_to(w, h - 6)
+        cr.stroke()
+        pts = [(i * step, h - 6 - (min(100.0, v) / 100.0) * (h - 10)) for i, v in enumerate(self.values)]
+        cr.set_source_rgb(*theme.pressure_color(max(self.values[-10:] or [0])))
+        cr.move_to(*pts[0])
+        for x, y in pts[1:]:
+            cr.line_to(x, y)
+        cr.stroke()
+
+
+class AppRow(Gtk.Box):
+    """Linha de app: nome, PSS real, barra, estado e a ação principal."""
+
+    @staticmethod
+    def _eye_icon(cor: str):
+        try:
+            loader = GdkPixbuf.PixbufLoader()
+            loader.write(theme.SVG_OLHO.format(cor=cor).encode())
+            loader.close()
+            return Gtk.Image.new_from_pixbuf(loader.get_pixbuf())
+        except Exception:
+            return None
+
+    def __init__(self, app: App, on_action, max_mb: float, on_eye=None) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.get_style_context().add_class("approw")
+        self.app = app
+        from .manager import Manager
+        self._scopeable = Manager().scopeable(app) or self._ja_separado(app)
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.pack_start(top, False, False, 0)
+
+        nome = Gtk.Label(label=app.label, xalign=0)
+        nome.get_style_context().add_class("appname")
+        nome.set_ellipsize(3)
+        top.pack_start(nome, True, True, 0)
+
+        estado = Gtk.Label(label="")
+        estado.get_style_context().add_class("pill")
+        estado.get_style_context().add_class("apppill")
+        self.pill = estado
+        if app.frozen:
+            estado.set_text("pausado")
+            estado.get_style_context().add_class("frozen")
+        elif app.applied.get("high", UNLIMITED) != UNLIMITED:
+            estado.set_text("freado")
+            estado.get_style_context().add_class("warn")
+        elif app.applied.get("low", 0) > 0:
+            estado.set_text("protegido")
+            estado.get_style_context().add_class("ok")
+        if estado.get_text():
+            top.pack_start(estado, False, False, 0)   # pílula vazia só vira bloco fantasma
+
+        uso = Gtk.Label(label=mb(app.pss_kb), xalign=1)
+        uso.get_style_context().add_class("uso")
+        uso.set_size_request(84, -1)
+        top.pack_start(uso, False, False, 0)
+
+        if app.kind == "app" and not app.frozen:
+            self._espiar = Gtk.Button()
+            self._espiar.set_relief(Gtk.ReliefStyle.NONE)
+            self._espiar.get_style_context().add_class("ghost")
+            self._espiar.get_style_context().add_class("eye")
+            self._espiar.set_tooltip_text(f"Mostrar a janela de {app.label}")
+            icone = self._eye_icon(theme.rgba(theme.C.text_muted))
+            if icone is not None:
+                self._espiar.set_image(icone)
+            else:
+                self._espiar.set_label("›")
+            self._espiar.connect("clicked", lambda *_: on_eye(app))
+            top.pack_start(self._espiar, False, False, 0)
+
+        rotulo = self._rotulo_acao(app, self._scopeable)
+        ja_ajustado = app.controllable and (app.frozen or app.applied.get("high", UNLIMITED) != UNLIMITED
+                                            or app.applied.get("low", 0) > 0)
+        if ja_ajustado:
+            rotulo = "Soltar" if not app.frozen else "Retomar"
+        botao = Gtk.Button(label=rotulo)
+        botao.set_tooltip_text(self._dica(app, self._scopeable))
+        botao.connect("clicked", lambda *_: on_action(app))
+        botao.set_sensitive(app.controllable or self._scopeable)
+        top.pack_start(botao, False, False, 0)
+
+        self.bar = Gtk.DrawingArea()
+        self.bar.set_size_request(-1, 4)
+        self.bar.set_hexpand(True)
+        self.bar.connect("size-allocate", lambda *_: self.bar.queue_draw())
+        self.pack_start(self.bar, False, False, 6)
+        self._max_mb = max_mb
+        self.bar.connect("draw", self._on_draw_bar)
+
+        meta_txt = []
+        if len(app.pids) > 1:
+            meta_txt.append(f"{len(app.pids)} processos")
+        if app.controllable:
+            meta_txt.append("gerenciável")
+        elif self._scopeable:
+            meta_txt.append("sem espaço próprio de memória")
+        else:
+            meta_txt.append("parte do sistema")
+        meta = Gtk.Label(label=" · ".join(meta_txt), xalign=0)
+        meta.get_style_context().add_class("appmeta")
+        self.pack_start(meta, False, False, 0)
+
+    @staticmethod
+    def _ja_separado(app: App) -> bool:
+        return any("/respiro-" in c for c in app.cgroups)
+
+    @staticmethod
+    def _rotulo_acao(app: App, scopeable: bool = False) -> str:
+        if not app.controllable and (scopeable or AppRow._ja_separado(app)):
+            return "Abrir protegido"
+        if app.frozen:
+            return "Retomar"
+        if app.applied.get("high", UNLIMITED) != UNLIMITED:
+            return "Soltar"
+        if app.applied.get("low", 0) > 0:
+            return "Desproteger"
+        return "Aliviar"
+
+    @staticmethod
+    def _dica(app: App, scopeable: bool = False) -> str:
+        if not app.controllable and (scopeable or AppRow._ja_separado(app)):
+            return ("Abre o app já num espaço de memória protegido (não precisa root). "
+                    "Feche o app antes, para a próxima abertura já nascer protegida.")
+        if app.frozen:
+            return "Volta o app ao normal"
+        if app.applied.get("high", UNLIMITED) != UNLIMITED:
+            return "Remove o freio que faz o app devolver memória"
+        if app.applied.get("low", 0) > 0:
+            return "Para de reservar memória para este app"
+        return "Freia este app para o resto do sistema respirar (sem fechar nada)"
+
+    def _on_draw_bar(self, area, cr) -> bool:
+        return self._draw_bar(area, cr, self.app, self._max_mb)
+
+    @staticmethod
+    def _draw_bar(area, cr, app: App, max_mb: float) -> bool:
+        width = area.get_allocated_width()
+        frac = min(1.0, app.mb / max(1.0, max_mb))
+        cr.set_source_rgb(*theme.C.surface_raised)
+        cr.rectangle(0, 0, width, 4)
+        cr.fill()
+        cor = theme.C.accent
+        if app.frozen:
+            cor = theme.C.info
+        elif app.applied.get("high", UNLIMITED) != UNLIMITED:
+            cor = theme.C.warn
+        elif app.applied.get("low", 0) > 0:
+            cor = theme.C.accent
+        else:
+            cor = theme.C.text_dim if app.kind == "sistema" else theme.C.text_muted
+        cr.set_source_rgb(*cor)
+        w = max(2.0, width * frac)
+        r = 2.0
+        cr.arc(max(r, w - r), 2, r, -math.pi / 2, math.pi / 2)
+        cr.arc(r, 2, r, math.pi / 2, 3 * math.pi / 2)
+        cr.close_path()
+        cr.fill()
+        return False
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application, rules: Rules | None = None) -> None:
+        super().__init__(application=app, title="Respiro")
+        self.set_default_size(640, 600)
+        self.set_size_request(480, 400)
+        self.manager = Manager()
+        self.regras = Regras()
+        self.diretor = Director(self.manager, self.regras)
+        self.auto = False
+        self.cache = ProcCache()
+        self.bandeja = None
+        self.last: Snapshot | None = None
+        self._toasts: list[Gtk.Widget] = []
+        self.set_icon_name("utilities-system-monitor")
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        root.get_style_context().add_class("root")
+        self.add(root)
+
+        root.pack_start(self._header(), False, False, 0)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(180)
+        self.stack.add_titled(self._page_now(), "agora", "Agora")
+        self.stack.add_titled(self._page_apps(), "apps", "Apps")
+        self.stack.add_titled(self._page_sistema(), "sistema", "Sistema")
+        root.pack_start(self.stack, True, True, 0)
+        root.pack_start(self._footer(), False, False, 0)
+
+        GLib.timeout_add(2500, self.refresh)
+        GLib.idle_add(self.refresh)
+
+    # ───────────── cabeçalho ─────────────
+    def _header(self) -> Gtk.Widget:
+        hb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        hb.get_style_context().add_class("nav")
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top.set_border_width(16)
+        marca = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        t = Gtk.Label(label="Respiro", xalign=0)
+        t.get_style_context().add_class("brand")
+        s = Gtk.Label(label="seu computador está respirando", xalign=0)
+        s.get_style_context().add_class("brand-sub")
+        marca.pack_start(t, False, False, 0)
+        marca.pack_start(s, False, False, 0)
+        top.pack_start(marca, True, True, 0)
+        desf = Gtk.Button(label="Desfazer")
+        desf.connect("clicked", lambda *_: self._undo())
+        top.pack_start(desf, False, False, 0)
+        esconder = Gtk.Button(label="Esconder")
+        esconder.get_style_context().add_class("ghost")
+        esconder.set_tooltip_text("Continua na bandeja, medindo e avisando sem atrapalhar")
+        esconder.connect("clicked", lambda *_: self.hide())
+        top.pack_start(esconder, False, False, 0)
+        hb.pack_start(top, False, False, 0)
+
+        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=22)
+        tabs.get_style_context().add_class("tabs")
+        tabs.set_border_width(0)
+        tabs.set_margin_start(16)
+        tabs.set_margin_bottom(2)
+        self.tab_buttons: list[Gtk.Button] = []
+        for key, label in (("agora", "Agora"), ("apps", "Apps"), ("sistema", "Sistema")):
+            b = Gtk.Button(label=label)
+            b.get_style_context().add_class("tab")
+            b.connect("clicked", lambda _b, k=key: self._set_tab(k))
+            tabs.pack_start(b, False, False, 0)
+            self.tab_buttons.append(b)
+        self.tab_buttons[0].get_style_context().add_class("active")
+        hb.pack_start(tabs, False, False, 0)
+        return hb
+
+    def _set_tab(self, key: str) -> None:
+        self.stack.set_visible_child_name(key)
+        if key == "sistema" and getattr(self, "last", None) is not None:
+            self._fill_sistema(self.last)   # já abre com os números, sem esperar o próximo ciclo
+        for b, k in zip(self.tab_buttons, ("agora", "apps", "sistema")):
+            ctx = b.get_style_context()
+            if k == key:
+                ctx.add_class("active")
+            else:
+                ctx.remove_class("active")
+
+    # ───────────── página "Agora" ─────────────
+    def _page_now(self) -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_border_width(20)
+        self.gauge = Gauge()
+        box.pack_start(self.gauge, False, False, 0)
+        self.spark = Spark()
+        box.pack_start(self.spark, False, False, 0)
+        self.veredito = Gtk.Label(xalign=0, wrap=True)
+        self.veredito.get_style_context().add_class("h2")
+        box.pack_start(self.veredito, False, False, 0)
+        self.explicacao = Gtk.Label(xalign=0, wrap=True)
+        self.explicacao.get_style_context().add_class("body")
+        self.explicacao.set_line_wrap_mode(2)
+        box.pack_start(self.explicacao, False, False, 0)
+        self.estado_linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.pilula = Gtk.Label(label="")
+        self.pilula.get_style_context().add_class("pill")
+        self.estado_txt = Gtk.Label(label="", xalign=0)
+        self.estado_txt.get_style_context().add_class("small")
+        self.estado_linha.pack_start(self.pilula, False, False, 0)
+        self.estado_linha.pack_start(self.estado_txt, True, True, 0)
+        box.pack_start(self.estado_linha, False, False, 0)
+        self.feitos_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.pack_start(self.feitos_box, False, False, 0)
+        self.toasts_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.pack_start(self.toasts_box, False, False, 0)
+        self.acao_principal = Gtk.Button(label="Aliviar a memória agora")
+        self.acao_principal.get_style_context().add_class("primary")
+        self.acao_principal.connect("clicked", lambda *_: self.aliviar_maior())
+        linha_acoes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        linha_acoes.pack_start(self.acao_principal, False, False, 0)
+        self.sw_auto = Gtk.Switch()
+        self.sw_auto.connect("notify::active", self._alternar_auto)
+        lbl_auto = Gtk.Label(label="Cuidar sozinho")
+        lbl_auto.get_style_context().add_class("body")
+        linha_acoes.pack_start(self.sw_auto, False, False, 0)
+        linha_acoes.pack_start(lbl_auto, False, False, 0)
+        box.pack_start(linha_acoes, False, False, 0)
+        return box
+
+    # ───────────── página "Apps" ─────────────
+    def _page_apps(self) -> Gtk.Widget:
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        outer.set_border_width(20)
+        hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        filtro = Gtk.Entry()
+        filtro.set_placeholder_text("Procurar um programa")
+        filtro.connect("changed", lambda *_: self._fill_apps(self.last))
+        hb.pack_start(filtro, True, True, 0)
+        self.filtro = filtro
+        outer.pack_start(hb, False, False, 0)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.apps_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.apps_box.set_margin_top(4)
+        self.apps_children: list[AppRow] = []
+        sw.add(self.apps_box)
+        outer.pack_start(sw, True, True, 0)
+        return outer
+
+    # ───────────── página "Sistema" ─────────────
+    def _page_sistema(self) -> Gtk.Widget:
+        sw = Gtk.ScrolledWindow()                  # em tela baixa, rola em vez de cortar
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_border_width(20)
+        sw.add(box)
+        self.sistema_box = box
+        return sw
+
+    def _fill_sistema(self, s: Snapshot) -> None:
+        for ch in self.sistema_box.get_children():
+            ch.destroy()
+        self._card(box=self.sistema_box, titulo="Memória",
+                   linhas=[("Livre agora", gb(s.mem.available_kb)),
+                           ("Em uso", gb(s.mem.used_kb)),
+                           ("Total", gb(s.mem.total_kb))])
+        self._card(box=self.sistema_box, titulo="Troca de memória (swap)",
+                   linhas=[("Swap em uso", f"{gb(s.mem.swap_used_kb)} de {gb(s.mem.swap_total_kb)}"),
+                           ("zram (comprimido)", gb(s.mem.zram_used_kb)),
+                           ("swappiness", str(s.swappiness))],
+                   nota="O Linux também usa swap para guardar o que não está sendo usado agora — não é 'memória perdida'.")
+        self._card(box=self.sistema_box, titulo="Disco (pode ser a causa do lag)",
+                   linhas=[("Trava por disco (1 min)", f"{s.io_psi.full_avg60:.1f} %"),
+                           ("Cpu parada (1 min)", f"{s.cpu_psi.some_avg60:.1f} %")],
+                   nota="Se a trava do disco for alta e a de memória baixa, o lag é do HD, não da RAM.")
+
+    def _card(self, box: Gtk.Box, titulo: str, linhas: list[tuple[str, str]], nota: str = "") -> None:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.set_border_width(14)
+        card.get_style_context().add_class("card")
+        t = Gtk.Label(label=titulo, xalign=0)
+        t.get_style_context().add_class("label")
+        card.pack_start(t, False, False, 0)
+        grid = Gtk.Grid(column_spacing=18, row_spacing=4)
+        for i, (k, v) in enumerate(linhas):
+            kl = Gtk.Label(label=k, xalign=0)
+            kl.get_style_context().add_class("body")
+            vl = Gtk.Label(label=v, xalign=1)
+            vl.get_style_context().add_class("num")
+            vl.set_hexpand(True)
+            grid.attach(kl, 0, i, 1, 1)
+            grid.attach(vl, 1, i, 1, 1)
+        card.pack_start(grid, False, False, 0)
+        if nota:
+            n = Gtk.Label(label=nota, xalign=0, wrap=True)
+            n.set_line_wrap_mode(2)                # texto longo quebra na palavra, não no caractere
+            n.get_style_context().add_class("small")
+            card.pack_start(n, False, False, 0)
+        box.pack_start(card, False, False, 0)
+        card.show_all()                    # cartões novos aparecem sem precisar de show_all na janela
+
+    # ───────────── rodapé ─────────────
+    def _footer(self) -> Gtk.Widget:
+        fb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        fb.set_border_width(12)
+        fb.set_margin_start(8)
+        self.status = Gtk.Label(label="", xalign=0)
+        self.status.get_style_context().add_class("small")
+        fb.pack_start(self.status, True, True, 0)
+        self.custo = Gtk.Label(label="", xalign=1)
+        self.custo.get_style_context().add_class("mono")
+        fb.pack_start(self.custo, False, False, 0)
+        return fb
+
+    # ───────────── dados ─────────────
+    def refresh(self) -> bool:
+        s = snapshot(self.cache)
+        self.last = s
+        self.gauge.update(s)
+        self.spark.push(max(s.mem_psi.full_avg10, s.mem_psi.some_avg10 * 0.6))
+        self._veredito(s)
+        if self.auto:
+            novas = self.diretor.step(s, janelas_ativas())
+            for d in novas:
+                self.toast(f"{d.app}: {d.motivo}", "accent" if d.action != "frear" else "warn")
+        self._estado(s)
+        self._feitos()
+        if self.bandeja is not None:
+            p = max(s.mem_psi.full_avg10, s.mem_psi.some_avg10 * 0.6)
+            self.bandeja.atualizar("travando" if p >= 35 else "atencao" if p >= 12 else "calmo",
+                                   f"memória {p:.0f}% de trava, {gb(s.mem.available_kb)} disponíveis")
+        self._fill_apps(s)
+        if self.stack.get_visible_child_name() == "sistema" or not getattr(self, "_sistema_ok", False):
+            # primeira montagem já pronta: trocar de aba não mostra tela vazia
+            self._fill_sistema(s)
+            self._sistema_ok = True
+        self.status.set_text(f"Atualizado às {GLib.DateTime.new_now_local().format('%H:%M:%S')}, "
+                             f"medindo {s.scan_ms:.0f} ms por ciclo")
+        self.custo.set_text(f"o Respiro usa {self._self_rss():.0f} MB")  # honesto: é o que aparece no monitor
+        return True
+
+    def _self_rss(self) -> float:
+        for line in open("/proc/self/status"):
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) / 1024
+        return 0.0
+
+    def _veredito(self, s: Snapshot) -> None:
+        p = max(s.mem_psi.full_avg10, s.mem_psi.some_avg10 * 0.6)
+        io = s.io_psi.full_avg10
+        if self.auto:
+            from .director import frase
+            foco_app = next((a for a in s.apps if a.key == self.diretor.st.foco_key), None)
+            self.veredito.set_text(frase(s, foco_app.label if foco_app else None))
+            self.explicacao.set_text(
+                "Modo automático ligado: ele protege o app em foco, freia o que está pesando atrás "
+                "e desfaz tudo quando o aperto passa. Cada ação aparece aqui embaixo.")
+            return
+        if p < 5:
+            if io > 10:
+                self.veredito.set_text("A memória está tranquila — o atraso vem do disco.")
+                self.explicacao.set_text(
+                    f"Trava de disco em {io:.0f}% (1 min). Isso é o HD respondendo devagar, não falta de RAM. "
+                    "O Respiro mostra os dois para não culpar a memória por engano.")
+            else:
+                self.veredito.set_text("Tudo respirando.")
+                self.explicacao.set_text("Nenhum app está apertando a memória agora. Pode continuar.")
+        elif p < 35:
+            self.veredito.set_text("A memória está apertando.")
+            self.explicacao.set_text(
+                "Alguns programas estão esperando memória. Aliviar freia o app que mais cresce — "
+                "sem fechar nada — e pode ser desfeito.")
+        else:
+            maior = max((a for a in s.apps if a.kind == "app" and a.mb >= 100), key=lambda a: a.mb, default=None)
+            self.veredito.set_text("O sistema está travando com falta de memória.")
+            if maior:
+                self.explicacao.set_text(
+                    f"O maior peso é {maior.label} ({maior.mb:.0f} MB). Aliviar devolve memória desse app "
+                    "sem fechá-lo.")
+            else:
+                self.explicacao.set_text("Aliviar devolve memória dos apps maiores sem fechar nenhum.")
+
+    def _estado(self, s: Snapshot) -> None:
+        ctx = self.pilula.get_style_context()
+        for c in ("ok", "warn", "danger"):
+            ctx.remove_class(c)
+        foco = next((a for a in s.apps if a.key == self.diretor.st.foco_key), None)
+        if self.auto:
+            self.pilula.set_text("automático")
+            ctx.add_class("ok")
+            self.estado_txt.set_text(f"Protegendo {foco.label}" if foco else "Observando janelas e memória")
+        else:
+            self.pilula.set_text("você no controle")
+            self.estado_txt.set_text("Ligue o automático abaixo se quiser que ele cuide sozinho")
+
+    def _feitos(self) -> None:
+        for ch in self.feitos_box.get_children():
+            ch.destroy()
+        itens = decisoes_recentes(self.diretor)
+        if not itens:
+            return
+        titulo = Gtk.Label(label="O que ele fez", xalign=0)
+        titulo.get_style_context().add_class("small")
+        self.feitos_box.pack_start(titulo, False, False, 0)
+        for texto, tipo in itens:
+            l = Gtk.Label(label=texto, xalign=0)
+            l.get_style_context().add_class("body")
+            l.set_ellipsize(3)
+            self.feitos_box.pack_start(l, False, False, 0)
+        self.feitos_box.show_all()
+
+    def espiar(self, a: App) -> None:
+        """Pede ao gerenciador de janelas para mostrar o app (sem apertar nada)."""
+        try:
+            from gi.repository import Gdk, Wnck
+            screen = Wnck.Screen.get_default()
+            screen.force_update()
+            for w in screen.get_windows():
+                if w.get_pid() in a.pids:
+                    w.activate(Gtk.get_current_event_time() if Gtk.get_current_event_time() else 0)
+                    return
+        except Exception:
+            pass
+        self.toast(f"Não achei uma janela aberta de {a.label}.", "warn")
+
+    def _alternar_auto(self, sw, _gparam=None) -> None:
+        self.auto = sw.get_active()
+        if self.auto:
+            # aviso honesto: o que ele vai fazer, em palavras simples
+            self.toast("Automático ligado. Ele protege o app em foco, freia o que está pesando atrás "
+                       "e solta sozinho. Tudo ao sair é desfeito.", "accent")
+        else:
+            self.diretor.encerrar()
+        self._assinatura = None
+        self.refresh()
+
+    def _fill_apps(self, s: Snapshot | None) -> None:
+        if s is None:
+            return
+        texto = self.filtro.get_text().strip().lower()
+        apps = [a for a in s.apps if a.kind in ("app", "terminal", "sistema") and a.pss_kb > 20 * 1024]
+        # gerenciáveis primeiro; dentro de cada grupo, maiores primeiro
+        apps.sort(key=lambda a: (not a.controllable, a.kind != "app", -a.pss_kb))
+        if texto:
+            apps = [a for a in apps if texto in a.label.lower()]
+        apps = apps[:40]
+        max_mb = max((a.mb for a in apps), default=1)
+        assinatura = [(a.key, round(a.pss_kb / 4096), a.frozen, a.applied.get("high", UNLIMITED) != UNLIMITED,
+                       a.applied.get("low", 0) > 0) for a in apps]
+        if getattr(self, "_assinatura", None) == assinatura and not texto:
+            return
+        self._assinatura = assinatura
+        for ch in self.apps_box.get_children():
+            ch.destroy()
+        for a in apps:
+            row = AppRow(a, self.agir, max_mb, self.espiar)
+            self.apps_box.pack_start(row, False, False, 0)
+        self.apps_box.show_all()
+
+    # ───────────── ações ─────────────
+    def agir(self, a: App) -> None:
+        st = a.applied
+        # soltar = desfazer tudo do app de uma vez (freio, proteção, pausa)
+        if a.controllable and (a.frozen or st.get("high", UNLIMITED) != UNLIMITED or st.get("low", 0) > 0):
+            r = self.manager.reset(a)
+            self.toast(f"{a.label} voltou ao normal." if r.ok else "Não deu: " + r.message,
+                       "accent" if r.ok else "warn")
+            self._assinatura = None
+            self.refresh()
+            return
+        if not a.controllable:
+            r = self.manager.open_app(a)
+            self.toast(("feito: " if r.ok else "não deu: ") + r.message, "accent" if r.ok else "warn")
+            self._assinatura = None
+            return
+        if a.frozen:
+            r = self.manager.resume(a)
+        elif st.get("high", UNLIMITED) != UNLIMITED:
+            r = self.manager.unbrake(a)
+        elif st.get("low", 0) > 0:
+            r = self.manager.unprotect(a)
+        else:
+            r = self.manager.brake(a)
+        self.toast(("feito: " if r.ok else "não deu: ") + r.message, "accent" if r.ok else "warn")
+        self._assinatura = None
+        self.refresh()
+
+    def aliviar_maior(self) -> None:
+        s = self.last
+        if not s:
+            return
+        cands = [a for a in s.apps if a.controllable and a.kind == "app" and a.mb >= 80
+                 and a.applied.get("high", UNLIMITED) == UNLIMITED and not a.frozen]
+        if not cands:
+            sem = [a for a in s.apps if a.mb >= 200 and self.manager.scopeable(a)]
+            if sem:
+                maior = max(sem, key=lambda a: a.mb)
+                r = self.manager.open_app(maior)
+                self.toast(("feito: " if r.ok else "não deu: ") + r.message, "accent" if r.ok else "warn")
+            else:
+                self.toast("Não há app grande o suficiente para aliviar agora.", "warn")
+            return
+        maior = max(cands, key=lambda a: a.mb)
+        r = self.manager.brake(maior)
+        self.toast((f"Freio aplicado em {maior.label} ({maior.mb:.0f} MB) — nada foi fechado."
+                    if r.ok else "Não consegui: " + r.message), "accent" if r.ok else "warn")
+        self._assinatura = None
+        self.refresh()
+
+    def _undo(self) -> None:
+        r = self.manager.undo_last()
+        self.toast(r.message, "accent" if r.ok else "warn")
+        self._assinatura = None
+        self.refresh()
+
+    def toast(self, texto: str, kind: str = "accent") -> None:
+        t = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        t.get_style_context().add_class("toast")
+        t.get_style_context().add_class("toast-" + kind)
+        l = Gtk.Label(label=texto, xalign=0, wrap=True)
+        l.get_style_context().add_class("body")
+        t.pack_start(l, True, True, 0)
+        self.toasts_box.pack_start(t, False, False, 0)
+        self.toasts_box.show_all()
+        self._toasts.append(t)
+        if len(self._toasts) > 3:
+            self._toasts.pop(0).destroy()
+
+        def remover():
+            if t.get_parent() is not None:
+                t.destroy()
+            if t in self._toasts:
+                self._toasts.remove(t)
+            return False
+
+        GLib.timeout_add_seconds(14, remover)

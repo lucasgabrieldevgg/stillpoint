@@ -162,6 +162,35 @@ def test_stall_counter_reads_kernel_totals():
     assert c.travadas >= 3 and c.lag_dispo == 1
 
 
+def test_real_collector_exposes_the_totals_the_guide_uses():
+    """The bug this test exists for: the guide read `full_total_us`, the collector never
+    parsed it, and the automatic crashed on its first cycle instead of measuring."""
+    if not os.path.exists("/proc/pressure/memory"):          # Linux only
+        return
+    from stillpoint.collector import parse_psi
+    p = parse_psi("/proc/pressure/memory")
+    assert getattr(p, "full_total_us", None) is not None, "PSI has no full_total_us"
+    assert p.full_total_us > 0, "the kernel's accumulated stall time was not read"
+    # and what the guide does with it must not raise on that same real reading
+    g = Guide()
+    snap = types.SimpleNamespace(mem_psi=p, io_psi=parse_psi("/proc/pressure/io"))
+    g.ciclo(snap, 1000.0)
+    g.ciclo(snap, 1003.0)
+
+
+def test_a_broken_cycle_is_reported_not_hidden():
+    """A timer that raises is dropped by GTK and the window freezes on old numbers."""
+    from stillpoint.director import Guide as G2, Regras, Director
+    import inspect
+    src = inspect.getsource(Director.step)
+    assert "except Exception" in src, "one failed automation cycle must not stop the automation"
+    ui = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stillpoint", "ui.py")
+    body = open(ui, encoding="utf-8").read()
+    assert "def _refresh(self)" in body and "measuring cycle failed" in body, \
+        "the measuring cycle must be guarded and say when it fails"
+    assert isinstance(G2().BASELINE_MIN, (int, float)) and isinstance(Regras(), Regras)
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_")):

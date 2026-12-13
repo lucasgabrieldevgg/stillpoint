@@ -82,6 +82,10 @@ class PSI:
     some_avg60: float = 0.0
     full_avg10: float = 0.0
     full_avg60: float = 0.0
+    # accumulated stall time since boot, in microseconds: the difference between two
+    # readings is the real time the system spent stalled (used by the self-correction guide)
+    some_total_us: float = 0.0
+    full_total_us: float = 0.0
 
 
 def parse_psi(path: str) -> PSI:
@@ -101,9 +105,11 @@ def parse_psi(path: str) -> PSI:
         if parts[0] == "some":
             p.some_avg10 = vals.get("avg10", 0.0)
             p.some_avg60 = vals.get("avg60", 0.0)
+            p.some_total_us = vals.get("total", 0.0)
         elif parts[0] == "full":
             p.full_avg10 = vals.get("avg10", 0.0)
             p.full_avg60 = vals.get("avg60", 0.0)
+            p.full_total_us = vals.get("total", 0.0)
     return p
 
 

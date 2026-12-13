@@ -552,6 +552,35 @@ class Window(Gtk.ApplicationWindow):
 
     # ───────────── data ─────────────
     def refresh(self) -> bool:
+        """One measuring cycle. Never dies: a bad reading is reported, not hidden.
+
+        A timer that raises is silently dropped by GTK, and the window then keeps showing
+        the last numbers forever — it looks like "the app stopped measuring". So the cycle
+        runs inside a guard, and if something fails the window says so on screen and keeps
+        the timer alive.
+        """
+        try:
+            return self._refresh()
+        except Exception as e:  # noqa: BLE001 - whatever the collector found, keep the app alive
+            self._falhas = getattr(self, "_falhas", 0) + 1
+            print(f"[stillpoint] measuring cycle failed ({type(e).__name__}: {e})", flush=True)
+            self.status.set_text("Could not measure — retrying in a few seconds")
+            # fail soft, but never pretend: the verdict is the first thing read, so it says
+            # right away that the numbers on screen are the old ones (name kept out of the
+            # screen: an exception name means nothing to the person reading it).
+            self.veredito.set_text("I could not measure right now.")
+            self.explicacao.set_text(
+                "The numbers on screen are the last ones I could read; they will update as soon as "
+                f"the system answers again ({type(e).__name__} on the terminal log).")
+            if self.bandeja is not None:
+                try:
+                    self.bandeja.atualizar("atencao", "stillpoint: could not measure")
+                except Exception:
+                    pass
+            return True
+
+    def _refresh(self) -> bool:
+        self._falhas = 0
         s = snapshot(self.cache)
         self.last = s
         self.gauge.update(s)

@@ -97,6 +97,14 @@ class Director:
     # ───────────── input ─────────────
     def step(self, snap: Snapshot, janelas: list[dict]) -> list[Decisao]:
         """snap: measurements; janelas: [{pid, titulo, ativa}] from the desktop."""
+        try:
+            return self._step(snap, janelas)
+        except Exception as e:  # noqa: BLE001 - the automation must not die on one bad cycle
+            # Nothing here is worth taking the window down for: report and try again next cycle.
+            print(f"[stillpoint] automation cycle failed ({type(e).__name__}: {e})", flush=True)
+            return []
+
+    def _step(self, snap: Snapshot, janelas: list[dict]) -> list[Decisao]:
         agora = time.time()
         self._ler_foco(snap, janelas, agora)
         self.guia.ciclo(snap, agora)

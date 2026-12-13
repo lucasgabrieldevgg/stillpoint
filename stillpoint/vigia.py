@@ -21,23 +21,23 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-FREIO_JANELA = 1.0          # um travamento de verdade: a sessão parou por mais de 1 s
-FREIO_AVISO = 2.0           # travamentos a mais por 10 min (mesmo ritmo) já contam como piora
-BOOT_MINIMO_S = 120         # menos de 2 min de linha de base depois do login não decide nada
-GRAVE_S = 5.0               # acima disto, a sugestão passa a ser parar (congelar) em vez de frear
+FREIO_JANELA = 1.0          # a real stall: the session stopped for more than 1 s
+FREIO_AVISO = 2.0           # extra stalls per 10 min (same pace) already count as a worsening
+BOOT_MINIMO_S = 120         # less than 2 min of baseline after login decides nothing
+GRAVE_S = 5.0               # above this, the suggestion becomes stop (freeze) instead of brake
 
 
 @dataclass
 class Contagem:
-    travadas: int = 0        # quantos travamentos de ≥ 1 s desde a última leitura
-    pior_s: float = 0.0      # quanto durou o maior deles
-    lag_dispo: int = 0      # travamentos com o disco apertando no mesmo momento
+    travadas: int = 0        # how many stalls of ≥ 1 s since the last reading
+    pior_s: float = 0.0      # how long the longest of them lasted
+    lag_dispo: int = 0      # stalls with the disk tight at the same moment
 
 
 class Guide:
-    """Razão entre travamentos antes e depois de mexer na memória dos apps."""
+    """Ratio of stalls before and after touching the apps' memory."""
 
-    BASELINE_MIN = BOOT_MINIMO_S      # segundos de linha de base exigidos antes de julgar
+    BASELINE_MIN = BOOT_MINIMO_S      # baseline seconds required before judging
 
     def __init__(self) -> None:
         self.hist: list[tuple[float, Contagem]] = []
@@ -45,13 +45,13 @@ class Guide:
         self.pausado_ate: float = 0.0
 
     def ciclo(self, snap, agora: float | None = None) -> Contagem:
-        """Registra o que aconteceu desde o ciclo anterior (deltas dos contadores do kernel)."""
+        """Records what happened since the previous cycle (deltas of the kernel counters)."""
         agora = time.time() if agora is None else agora
         stall = snap.mem_psi.full_total_us / 1e6
         lag = snap.io_psi.full_total_us / 1e6
         t0, s0, l0 = self._ultimo if self._ultimo else (0.0, stall, lag)
         if agora > t0:
-            # quantos segundos de travamento e de espera no disco desde o último ciclo
+            # how many seconds of stalling and of disk wait since the last cycle
             travadas = int((stall - s0) // FREIO_JANELA)
             c = Contagem(travadas=travadas, pior_s=max(0.0, stall - s0),
                          lag_dispo=int((lag - l0) >= FREIO_JANELA) if travadas else 0)
@@ -64,24 +64,24 @@ class Guide:
 
     @property
     def inicio(self) -> float:
-        """Quando começaram as medidas guardadas (usar depois de mexer em `hist`)."""
+        """When the stored measurements began (use after changing `hist`)."""
         return self.hist[0][0] if self.hist else time.time()
 
     def travadas(self, desde: float, ate: float | None = None) -> int:
-        """Travamentos contados a partir de `desde` (e, opcionalmente, só até `ate`)."""
+        """Stalls counted from `desde` (and, optionally, only up to `ate`)."""
         return sum(c.travadas for t, c in self.hist if t >= desde and (ate is None or t <= ate))
 
     def sugestao(self, cancelar: bool) -> str:
-        """'frea' | 'pare' | 'nada' | 'sem dados' — a dica que a janela mostra."""
+        """'brake' | 'stop' | 'nothing' | 'no data' — the hint the window shows."""
         if not cancelar:
-            return "nada"
+            return "nothing"
         total = self.travadas(time.time() - 600)
         if not self.hist or total == 0:
-            return "frea" if len(self.hist) >= 6 else "sem dados"
-        return "pare"
+            return "brake" if len(self.hist) >= 6 else "no data"
+        return "stop"
 
     def pausar(self) -> None:
-        """O freio fez o PC travar mais? Para a automação por 10 min (quem devolve é o condutor)."""
+        """Did the brake make the PC stall more? Stops the automation for 10 min (the director gives it back)."""
         self.pausado_ate = time.time() + 600
 
     @property

@@ -1,7 +1,7 @@
-"""Entrada do Stillpoint: janela + bandeja, tudo num único processo e sem privilégios.
+"""Stillpoint entry point: window + tray, all in a single process and without privileges.
 
-Regra de ouro: o que o Stillpoint muda na memória dos apps é devolvido ao sair — inclusive se
-o programa for fechado à força (um serviço systemd de usuário faz a limpeza).
+Golden rule: whatever Stillpoint changes in the apps' memory is given back on exit — even if
+the program is killed (a user systemd service does the cleanup).
 """
 from __future__ import annotations
 
@@ -28,15 +28,15 @@ def _guard_path() -> str:
 
 
 def salvar_estado() -> None:
-    """Guarda os valores atuais dos cgroups dos apps antes de aplicar qualquer coisa."""
+    """Saves the current cgroup values of the apps before applying anything."""
     from .collector import save_levels, scan_apps
     os.makedirs(STATE_DIR, exist_ok=True)
     save_levels(scan_apps(), _guard_path())
 
 
 def instalar_limpeza() -> bool:
-    """Unidade temporária do systemd (só do usuário) que devolve os ajustes mesmo se o
-    Stillpoint morrer de repente. Não exige senha e desaparece depois de rodar."""
+    """Temporary systemd unit (user only) that gives the settings back even if
+    Stillpoint dies suddenly. It needs no password and disappears after running."""
     guard = _guard_path()
     if not os.path.exists(guard):
         return False
@@ -62,8 +62,8 @@ def instalar_limpeza() -> bool:
 
 
 def _ja_rodando() -> bool:
-    """Já existe um Stillpoint deste usuário rodando? Compara o nome do processo
-    (não a linha de comando: o Stillpoint pode ser lançado por um interpretador Python)."""
+    """Is a Stillpoint of this user already running? It compares the process name
+    (not the command line: Stillpoint may be launched by a Python interpreter)."""
     try:
         r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "stillpoint"],
                            capture_output=True, text=True, timeout=5)
@@ -75,7 +75,7 @@ def _ja_rodando() -> bool:
 
 
 def _traz_para_frente() -> None:
-    """Atalho/apelido do menu de aplicativos com o Stillpoint na bandeja: mostra a janela."""
+    """App-menu shortcut/alias with Stillpoint in the tray: shows the window."""
     try:
         subprocess.run(["gdbus", "call", "--session", "-d", APP_ID, "-o", "/" + APP_ID.replace(".", "/"),
                         "-m", "org.freedesktop.Application.Activate", "{}"],
@@ -102,7 +102,7 @@ def _montar_bandeja(app) -> None:
         w = app.get_active_window()
         if w is not None:
             w.manager.undo_last()
-            w.toast("Tudo solto: os apps voltaram ao normal.", "accent")
+            w.toast("Everything released: the apps are back to normal.", "accent")
 
     def sair():
         app.quit()
@@ -110,37 +110,39 @@ def _montar_bandeja(app) -> None:
     from .tray import Tray
     app.bandeja = Tray(abrir, auto, soltar, sair)
     if getattr(app.bandeja, "ativo", False) is False and app.bandeja.motivo:
-        # Sem bandeja: avisamos na janela em vez de deixar a usuária caçando o ícone.
+        # No tray: we warn in the window instead of leaving the user hunting for the icon.
         GLib.idle_add(_avisar_sem_bandeja, app)
 
 
 def _avisar_sem_bandeja(app):
     w = app.get_active_window()
     if w is not None and hasattr(w, "toast"):
-        w.toast("Não achei a bandeja do painel; use a janela normalmente.", "warn")
+        w.toast("I could not find the panel tray; use the window as usual.", "warn")
     return False
 
 
 def main(argv: list[str]) -> int:
-    hidden = "--oculto" in argv
-    if "--diagnostico" in argv:
+    # English flags, with the older Portuguese spellings still accepted so nothing that
+    # already launches the app (the autostart entry, a shortcut) breaks.
+    hidden = "--hidden" in argv or "--oculto" in argv
+    if "--diagnose" in argv or "--diagnostico" in argv:
         from .collector import snapshot
         s = snapshot()
-        print(f"memoria: {s.mem.available_kb // 1024} MB disponiveis de {s.mem.total_kb // 1024} MB")
-        print(f"trava memoria (full avg10) {s.mem_psi.full_avg10:.1f}% | disco {s.io_psi.full_avg10:.1f}%")
+        print(f"memory: {s.mem.available_kb // 1024} MB available of {s.mem.total_kb // 1024} MB")
+        print(f"memory stalls (full avg10) {s.mem_psi.full_avg10:.1f}% | disk {s.io_psi.full_avg10:.1f}%")
         for a in s.apps[:12]:
-            marca = "gerenciavel" if a.controllable else ""
+            marca = "manageable" if a.controllable else ""
             print(f"  {a.label[:30]:30} {a.mb:8.1f} MB  {a.kind:8} {marca}")
         return 0
 
-    # Uma instância só: abrir de novo só traz a janela de volta (e o ícone da bandeja
-    # continua sendo o mesmo).
+    # A single instance: opening it again only brings the window back (and the tray icon
+    # stays the same).
     if _ja_rodando():
         if not hidden:
             _traz_para_frente()
         return 0
 
-    # o processo passa a se chamar "stillpoint" (para o teste acima e para o monitor do sistema)
+    # the process is renamed to "stillpoint" (for the check above and for the system monitor)
     try:
         import ctypes
         ctypes.CDLL(None).prctl(15, b"stillpoint", 0, 0, 0)   # PR_SET_NAME
@@ -148,12 +150,12 @@ def main(argv: list[str]) -> int:
         pass
 
     fonts.activate()
-    # O tema (cores, fontes, botões) precisa entrar na tela antes da janela existir.
+    # The theme (colors, fonts, buttons) must be on screen before the window exists.
     try:
         from . import theme as _theme
         _theme.load_css(Gdk.Screen.get_default())
     except Exception as e:
-        print("[stillpoint] css nao carregou:", e, file=sys.stderr)
+        print("[stillpoint] css did not load:", e, file=sys.stderr)
     app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def on_activate(_app):
@@ -171,7 +173,7 @@ def main(argv: list[str]) -> int:
         win.present()
 
     def _on_close(win, _ev):
-        win.hide()          # fechar a janela deixa o Stillpoint na bandeja
+        win.hide()          # closing the window leaves Stillpoint in the tray
         return True
 
     def on_shutdown(_app):

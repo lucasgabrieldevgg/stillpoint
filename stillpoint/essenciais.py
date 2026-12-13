@@ -98,7 +98,7 @@ def is_shell(app) -> bool:
 
 
 def names(app) -> set[str]:
-    """Todos os nomes que identificam o app: rótulo, processo e partes da linha de comando."""
+    """Every name that identifies the app: label, process and parts of the command line."""
     saida = {(getattr(app, "label", "") or "").strip().lower(),
              (getattr(app, "comm", "") or "").strip().lower()}
     cmd = (getattr(app, "cmd", "") or "")
@@ -108,7 +108,7 @@ def names(app) -> set[str]:
 
 
 def runs_inside_terminal(app) -> bool:
-    """Abrir o app vai abrir um terminal (ou não tem janela própria, como nvim/top)."""
+    """Opening the app will open a terminal (or it has no window of its own, like nvim/top)."""
     return is_shell(app) or bool(names(app) & SHELLS)
 
 

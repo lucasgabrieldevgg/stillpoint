@@ -1,8 +1,8 @@
-"""Coleta de dados reais do sistema: memória, pressão (PSI), apps do usuário e cgroups.
+"""Collects real system data: memory, pressure (PSI), the user's apps and cgroups.
 
-Só lê /proc e /sys/fs/cgroup. Agrupa os processos do usuário em "apps" da forma que
-importa para a pessoa: pelo aplicativo (.desktop) e/ou pelo escopo de cgroup que o
-systemd controla (é o que permite dividir memória de verdade).
+Reads only /proc and /sys/fs/cgroup. Groups the user's processes into "apps" the way that
+matters to the person: by the application (.desktop) and/or by the cgroup scope that
+systemd controls (that is what makes it possible to divide memory for real).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 USER = os.getuid()
 HOME = os.path.expanduser("~")
-USER_SERVICE = f"/user.slice/user-{USER}.slice/user@{USER}.service"   # caminho do cgroup v2 (sem /sys/fs/cgroup)
+USER_SERVICE = f"/user.slice/user-{USER}.slice/user@{USER}.service"   # cgroup v2 path (without /sys/fs/cgroup)
 def _self_pid() -> int:
     return os.getpid()
 
@@ -20,7 +20,7 @@ def _self_pid() -> int:
 SELF_PID = _self_pid()
 UNLIMITED = 1 << 62
 
-# Infraestrutura da sessão: mostrada como "sistema", nunca pausada.
+# Session infrastructure: shown as "system", never paused.
 INFRA = (
     "dsh-", "flatpak-session-helper", "xdg-desktop-portal", "xdg-document-portal",
     "xdg-permission-store", "pipewire", "wireplumber", "at-spi", "dbus", "gvfs",
@@ -31,7 +31,7 @@ INFRA = (
     "t3-resource-mon", "systemd", "resolve1", "xdg-", "xfdesktop", "mintreport",
     "blueman-", "wrapper-2.0", "panel", "evolution-", "emote",
 )
-# Nomes de processo que nunca devem ser congelados (seriam "cutucar" o sistema).
+# Process names that must never be frozen (that would be "poking" the system).
 PROTECTED_EXES = {
     "xfdesktop", "light-locker", "xfce4-screensaver", "xss-lock", "python3", "python3.12",
     "sh", "bash", "dash", "xdg-desktop-portal-gtk", "xfce4-clipman", "nm-applet",
@@ -40,7 +40,7 @@ NEVER_FREEZE_PROCS = {
     "systemd", "dbus-daemon", "Xorg", "Xwayland", "xfwm4", "xfce4-panel", "xfce4-session",
     "xfsettingsd", "xfconfd", "xembedsniproxy", "pipewire", "wireplumber", "gnome-keyring",
     "xfce4-notifyd", "xfce4-power-manager", "dconf-service", "at-spi-bus-launcher",
-    # shells e linguagens não são "app" para agrupar (usam a regra de pacote)
+    # shells and language hosts are not "apps" for grouping (they use the package rule)
     "bash", "sh", "dash", "zsh", "fish", "python3", "python3.12", "node", "socat", "envycontrol",
     "desktop-file-validate", "gdbus", "gio", "gvfsd", "ssh-agent", "gpg-agent",
 }
@@ -55,7 +55,7 @@ def read(path: str) -> str:
 
 
 def write(path: str, value: str) -> tuple[bool, str]:
-    # cgroup v2 exige uma escrita só, sem quebra de linha extra
+    # cgroup v2 requires a single write, with no extra line break
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CLOEXEC)
         try:
@@ -74,7 +74,7 @@ def int_file(path: str, default: int) -> int:
         return default
 
 
-# ───────────────────────────── PSI / memória ─────────────────────────────
+# ───────────────────────────── PSI / memory ─────────────────────────────
 
 @dataclass
 class PSI:
@@ -160,14 +160,14 @@ def meminfo() -> MemInfo:
 # ───────────────────────────── processos / apps ─────────────────────────────
 
 _DESKTOP_NAMES: dict[str, str] = {}
-# binários ambíguos: vários apps usam a mesma trilha (ex.: /opt/<pasta antes de bin>/…)
+# ambiguous binaries: several apps use the same path (e.g. /opt/<folder before bin>/…)
 GENERIC_CHANNEL_PROC = {"bash", "sh", "dash", "sandbox", "electron", "chrome-sandbox", "zygote",
                         "zygote64", "node", "python3", "python"}
 AMBIGUOUS_DIRS = {"bin", "lib", "libexec", "lib64", "python3", "python3.12", "x86_64-linux-gnu", "node"}
 
 
 def desktop_apps() -> dict[str, str]:
-    """basename(executável) → nome legível do .desktop (para mostrar o nome que a pessoa conhece)."""
+    """basename(executable) → readable .desktop name (to show the name the person knows)."""
     if _DESKTOP_NAMES:
         return _DESKTOP_NAMES
     dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications",
@@ -200,9 +200,9 @@ def desktop_apps() -> dict[str, str]:
 
 
 def _desktop_name(dbase: str) -> str:
-    """Nome legível de um .desktop; usa o próprio arquivo XDG_DESKTOP_FILE quando existir."""
+    """Readable name of a .desktop; uses the XDG_DESKTOP_FILE file itself when it exists."""
     cands = [dbase]
-    env = os.environ.get("STILLPOINT_DESKTOP_DIR")  # usado só nos testes
+    env = os.environ.get("STILLPOINT_DESKTOP_DIR")  # used only in the tests
     dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications"]
     xdg = os.environ.get("XDG_DATA_DIRS", "")
     dirs += [os.path.join(d, "applications") for d in xdg.split(":") if d]
@@ -225,7 +225,7 @@ def _climb_to_app(exe: str) -> str:
     for marker in ("/share/", "/opt/", "/Flatpak/"):
         if marker in exe:
             rest = exe.split(marker, 1)[1].split("/")
-            # pacote válido = pasta antes de um bin/: /opt/App/bin/app → App
+            # valid package = folder before a bin/: /opt/App/bin/app → App
             if len(rest) > 2 and rest[0] not in AMBIGUOUS_DIRS and rest[1] in ("bin", "lib", "libexec"):
                 return rest[0]
             if len(rest) > 1 and rest[0] not in AMBIGUOUS_DIRS:
@@ -241,7 +241,7 @@ class ProcessInfo:
     name: str
     pss_kb: int
     oom_score_adj: int
-    shell: str = ""      # terminal em que este processo foi aberto (bash, tmux…), se houver
+    shell: str = ""      # terminal this process was opened in (bash, tmux…), if any
 
 
 @dataclass
@@ -257,7 +257,7 @@ class App:
 
     @property
     def comm(self) -> str:
-        """Nome do processo principal (para as listas de essenciais)."""
+        """Name of the main process (for the essentials lists)."""
         return self.procs[0].name if self.procs else ""
 
     @property
@@ -305,8 +305,8 @@ class App:
 
 
 class ProcCache:
-    """PSS via smaps_rollup é caro (ms por processo): recalcula no máximo a cada N s;
-    entre leituras escala o RSS de /proc/<pid>/status."""
+    """PSS via smaps_rollup is expensive (ms per process): it is recomputed at most every N s;
+    between reads it scales the RSS from /proc/<pid>/status."""
 
     def __init__(self, ttl: float = 6.0) -> None:
         self.ttl = ttl
@@ -360,7 +360,7 @@ def _cgroup_of(pid: int) -> str:
 
 
 def _desktop_for_binary(exe: str) -> str:
-    """Acha o .desktop cujo Exec é este binário (ou o .desktop com o mesmo nome)."""
+    """Finds the .desktop whose Exec is this binary (or the .desktop with the same name)."""
     if not exe:
         return ""
     base = os.path.basename(exe)
@@ -382,7 +382,7 @@ _DESK_INDEX: list[tuple[str, str, str]] | None = None
 
 
 def _desktop_index() -> list[tuple[str, str, str]]:
-    """(dir, texto do Exec, nome do arquivo) de todos os .desktop visíveis."""
+    """(dir, Exec text, file name) of every visible .desktop."""
     global _DESK_INDEX
     if _DESK_INDEX is not None:
         return _DESK_INDEX
@@ -423,8 +423,8 @@ def _exec_of(pid: int) -> str:
 
 
 def _resolve_app(pid: int) -> tuple[str, str, str]:
-    """sobe a árvore até o primeiro ancestral que pertença a um pacote instalado
-    ou venha de um .desktop; devolve (chave, rótulo, motivo)."""
+    """walks up the tree to the first ancestor that belongs to an installed package
+    or comes from a .desktop; returns (key, label, reason)."""
     names = desktop_apps()
     seen = 0
     cur = pid
@@ -436,7 +436,7 @@ def _resolve_app(pid: int) -> tuple[str, str, str]:
             return "app:" + base, names.get(os.path.basename(_exec_of(cur)), "") or _pretty(base), "desktop"
         exe = _exec_of(cur)
         pkg = _climb_to_app(exe)
-        # pacotes genéricos demais não identificam nada
+        # packages too generic identify nothing
         if pkg and pkg not in AMBIGUOUS_DIRS and pkg not in ("ollama",):
             return "pkg:" + pkg, names.get(os.path.basename(exe), "") or pkg, "pkg"
         ppid = 1
@@ -459,8 +459,8 @@ _TERMINAIS = {
 
 
 def _terminal_de(pid: int) -> str:
-    """Sobe a árvore de processos e devolve o terminal em que este processo está ('' se não houver).
-    Custa algumas leituras por processo e ajuda a nunca mexer no que está dentro de um terminal."""
+    """Walks up the process tree and returns the terminal this process is in ('' if none).
+    It costs a few reads per process and helps never touch what is inside a terminal."""
     atual, passos = pid, 0
     while atual > 1 and passos < 12:
         try:
@@ -470,7 +470,7 @@ def _terminal_de(pid: int) -> str:
             return ""
         if nome in _TERMINAIS:
             return nome
-        # sessão do terminal: sid aponta para o emulador; sessão gráfica aponta para systemd/init
+        # terminal session: the sid points to the emulator; the graphical session points to systemd/init
         if passos and campos[3] == str(atual):
             return nome if nome in _TERMINAIS else ""
         try:
@@ -499,17 +499,17 @@ PREFIX_ORDER = {"app": 0, "pkg": 1, "exe": 2}
 
 
 def _canon(key: str) -> str:
-    """Chave sem panela: 'app:org.deepai.code' e 'pkg:deepai-code' viram 'deepaicode'."""
+    """Key without the prefix: 'app:org.deepai.code' and 'pkg:deepai-code' become 'deepaicode'."""
     base = key.split(":", 1)[1].replace(".desktop", "")
     if base.endswith(".scope") or base.endswith(".service"):
         base = base.rsplit("-", 1)[0] if base.endswith(".scope") else base.rsplit(".", 1)[0]
     if base.startswith("app-"):
         base = base[4:]
-    # 'org.deepai.code' e 'deepai-code' são o mesmo app: descarta o "org." e o sufixo
+    # 'org.deepai.code' and 'deepai-code' are the same app: drop the "org." and the suffix
     for pref in ("org.", "com.", "io.", "dev.", "net."):
         if base.startswith(pref):
             base = base[len(pref):]
-    # "deepai.code" é o mesmo app que "DeepAI Code" → vira "deepaicode"; "gio.open" fica "gioopen"
+    # "deepai.code" is the same app as "DeepAI Code" → becomes "deepaicode"; "gio.open" stays "gioopen"
     if base.count(".") == 1:
         base = "".join(base.split("."))
     # "DeepAI Code" e "deepai-code" -> "deepaicode"; "python3.14" e "python3.12" -> "python3"
@@ -523,7 +523,7 @@ def scan_apps(cache: ProcCache | None = None) -> list[App]:
     try:
         return _scan_apps(cache or ProcCache())
     except (FileNotFoundError, ProcessLookupError):
-        # processos morrendo durante a varredura: tenta mais uma vez, sem cache
+        # processes dying during the scan: try once more, without cache
         return _scan_apps(ProcCache(ttl=0.5))
 
 
@@ -539,7 +539,7 @@ def _scan_apps(cache: ProcCache) -> list[App]:
         fields = _proc_stat_fields(pid)
         if not fields:
             continue
-        if not _comm(pid):   # alguns processos escondem o nome (kernel threads, ptrace)
+        if not _comm(pid):   # some processes hide the name (kernel threads, ptrace)
             continue
         state = fields[0]
         if state in ("Z", "X"):  # zumbi
@@ -560,17 +560,17 @@ def _scan_apps(cache: ProcCache) -> list[App]:
                 cgroup_ctl = cg
         desktop = _desktop_of(pid)
         pkg = _climb_to_app(exe)
-        # app de /opt/<App>/… com .desktop cujo Exec aponta para o mesmo binário
+        # app from /opt/<App>/… with a .desktop whose Exec points to the same binary
         if not desktop and pkg:
             desktop = _desktop_for_binary(exe)
-        # identidade legível: .desktop > pacote > nome do executável
+        # readable identity: .desktop > package > executable name
         if desktop:
             dbase = os.path.basename(desktop).removesuffix(".desktop")
             key = "app:" + dbase
             label = _desktop_name(dbase) or names.get(os.path.basename(exe), "") or _pretty(dbase)
         elif pkg:
-            # DeepAI Code (sem espaço) ≠ DeepAI Code (com espaço) como identidade = "pkg:" só para genesys
-            # separados: normaliza maiúsculas/espaços para casar com os apps
+            # DeepAI Code (no space) ≠ DeepAI Code (with space) as identity = "pkg:" only for genesys
+            # separate: normalizes case/spaces to match the apps
             key = "pkg:" + "".join(ch for ch in pkg.lower() if ch.isalnum())
             label = names.get(os.path.basename(exe), "") or pkg
         else:
@@ -595,7 +595,7 @@ def _scan_apps(cache: ProcCache) -> list[App]:
             else:
                 kind = "terminal"
         if key.startswith("exe:"):
-            # executável sem pacote conhecido e sem escopo próprio: mostra, mas não controla
+            # executable with no known package and no scope of its own: shown, but not controlled
             kind = "sistema"
         elif cgroup_ctl and not _is_infra(comm, exe) and exe_base not in PROTECTED_EXES and kind == "app":
             kind = "app"
@@ -612,8 +612,8 @@ def _scan_apps(cache: ProcCache) -> list[App]:
                                    shell=_terminal_de(pid)))
         if cgroup_ctl and cgroup_ctl not in a.cgroups:
             a.cgroups.append(cgroup_ctl)
-    # ASSOC: processos "de gatilho" (ex.: wrappers do binário de um app) entram no app cujo
-    # escopo de cgroup é o mesmo — senão apareceriam como apps separados
+    # ASSOC: "trigger" processes (e.g. wrappers of an app's binary) join the app whose
+    # cgroup scope is the same — otherwise they would show up as separate apps
     by_cg: dict[str, App] = {}
     for a in groups.values():
         for cg in a.cgroups:
@@ -622,12 +622,12 @@ def _scan_apps(cache: ProcCache) -> list[App]:
         for proc in list(a.procs):
             cg = _cgroup_of(proc.pid)
             owner = by_cg.get(cg)
-            # só associa se o processo for de "canal" (nome genérico), não uma cópia do app
+            # only associate if the process is a "channel" one (generic name), not a copy of the app
             canal = proc.name in GENERIC_CHANNEL_PROC
             if owner is not None and owner is not a and canal:
                 owner.pids.append(proc.pid); owner.procs.append(proc); owner.pss_kb += proc.pss_kb
                 a.pids.remove(proc.pid); a.procs.remove(proc); a.pss_kb -= proc.pss_kb
-    # mescla identidades que são o mesmo app (ex.: "app:org.deepai.code" e "pkg:deepai-code")
+    # merges identities that are the same app (e.g. "app:org.deepai.code" and "pkg:deepai-code")
     alias: dict[str, App] = {}
     for k, a in groups.items():
         canon = _canon(k)
@@ -644,9 +644,9 @@ def _scan_apps(cache: ProcCache) -> list[App]:
     groups = {}
     for k, a in alias.items():
         groups[a.key] = a
-    # tira os vazios e reavalia o controle agora que os escopos estão juntos
+    # drops the empty ones and re-evaluates control now that the scopes are together
     groups = {k: v for k, v in groups.items() if v.pids}
-    # aplica estado atual dos cgroups (para mostrar freio/proteção já ativos)
+    # applies the current cgroup state (to show brake/protection already active)
     for a in groups.values():
         a.applied = {
             "low": a.memory_low, "high": a.memory_high, "swap": a.swap_high,
@@ -662,7 +662,7 @@ def _scan_apps(cache: ProcCache) -> list[App]:
 
 def _pretty(slug: str) -> str:
     s = slug.replace("-", " ").replace("_", " ").strip()
-    if "." in s:  # com.exemplo.App
+    if "." in s:  # com.example.App
         s = s.rsplit(".", 1)[-1]
     return s[:1].upper() + s[1:] if s else slug
 
@@ -673,12 +673,12 @@ LEVEL_FILES = ("memory.low", "memory.high", "memory.swap.high", "memory.swap.max
 
 
 def save_levels(apps: list[App], path: str) -> int:
-    """Guarda o ajuste de memória de cada app (só dos que têm escopo próprio).
-    Formato TSV: chave, escopo, arquivo, valor — legível à mão, fácil de auditar."""
+    """Saves the memory setting of each app (only those with a scope of their own).
+    TSV format: key, scope, file, value — readable by hand, easy to audit."""
     import time
     n = 0
     with open(path, "w", encoding="utf-8") as f:
-        f.write(f"# Stillpoint: ajustes de memória salvos em {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.write(f"# Stillpoint: memory settings saved at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
         for a in apps:
             for cg in a.cgroups:
                 for nome in LEVEL_FILES:

@@ -1,9 +1,9 @@
-"""Fontes embutidas (Inter + Silkscreen) sem instalar nada no sistema.
+"""Bundled fonts (Inter + Silkscreen) without installing anything on the system.
 
-Como funciona: o Stillpoint monta um arquivo fontconfig em pasta própria apontando para
-`data/fonts/` e, com uma cache própria, o coloca no `FONTCONFIG_FILE` SÓ deste processo
-(as variáveis são definidas aqui e honradas quando o Gtk inicializa). Assim, mesmo num PC
-que não tem Inter instalada, o app desenha com a fonte certa.
+How it works: Stillpoint builds a fontconfig file in a folder of its own pointing to
+`data/fonts/` and, with a cache of its own, puts it in `FONTCONFIG_FILE` for THIS process ONLY
+(the variables are set here and honoured when Gtk initializes). So, even on a PC
+that does not have Inter installed, the app draws with the right font.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_DIR = os.path.dirname(HERE)
 FONT_DIR = os.path.join(HERE, "data", "fonts")
-# instalação de sistema (.deb): as fontes ficam em /usr/share/stillpoint/fonts
+# system install (.deb): the fonts live in /usr/share/stillpoint/fonts
 if not os.path.isdir(FONT_DIR):
     _sys = os.path.join("/usr/share/stillpoint/fonts")
     if os.path.isdir(_sys):
@@ -30,8 +30,8 @@ CONF_TEMPLATE = """<?xml version="1.0"?>
 
 
 def activate() -> bool:
-    """Prepara e ativa as fontes embutidas. Chame ANTES de criar o Gtk.Application.
-    Devolve True quando a fonte Inter embutida está sendo usada."""
+    """Prepares and activates the bundled fonts. Call it BEFORE creating the Gtk.Application.
+    Returns True when the bundled Inter font is being used."""
     if not os.path.isdir(FONT_DIR) or not any(f.endswith(".ttf") for f in os.listdir(FONT_DIR)):
         return False
     cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "stillpoint", "fontcache")
@@ -43,7 +43,7 @@ def activate() -> bool:
         f.write(CONF_TEMPLATE.format(user_conf="/etc/fonts/fonts.conf", fonts=FONT_DIR, cache=cache))
     os.environ["FONTCONFIG_FILE"] = conf
     os.environ["FONTCONFIG_PATH"] = "/etc/fonts"
-    # Pango pode ser lido do GTK antes do main(): forçamos a família certa
+    # Pango may be read by GTK before main(): we force the right family
     return True
 
 

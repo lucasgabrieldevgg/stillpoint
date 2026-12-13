@@ -1,8 +1,8 @@
-"""Janela principal do Stillpoint — desenhada à mão (GTK3 + Cairo), sem tema do sistema.
+"""Stillpoint main window — hand-drawn (GTK3 + Cairo), no system theme.
 
-Tese visual: "what is squeezing your computer". Um indicador grande de trava (PSI) respira em anel,
-a memória vira uma faixa fina e honesta, e os apps aparecem como linhas com barra de PSS
-real e uma ação principal por linha. Uma cor de acento só (menta). Nada de enfeite.
+Visual thesis: "what is squeezing your computer". A big stall gauge (PSI) breathes in a ring,
+memory becomes a thin honest strip, and apps appear as rows with a real PSS bar
+and one main action per row. A single accent color (mint). No decoration.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class Gauge(Gtk.DrawingArea):
     def __init__(self) -> None:
         super().__init__()
         self.value = 0.0     # 0–100
-        self.pulse = 0.0     # 0–1 animação de "respirar"
+        self.pulse = 0.0     # 0–1 "breathing" animation
         self.avail = 0
         self.total = 0
         self.swap_pct = 0.0
@@ -57,7 +57,7 @@ class Gauge(Gtk.DrawingArea):
 
     def _animate(self) -> bool:
         self._tick += 1
-        # respiração lenta (1 ciclo ~ 3,2 s), amplitude proporcional à pressão
+        # slow breathing (1 cycle ~ 3.2 s), amplitude proportional to the pressure
         self.pulse = 0.5 + 0.5 * math.sin(self._tick * 0.08)
         self.queue_draw()
         return True
@@ -89,14 +89,14 @@ class Gauge(Gtk.DrawingArea):
         v = max(0.0, min(100.0, self.value))
         color = theme.pressure_color(v)
 
-        # trilha
+        # track
         cr.set_line_width(14)
         cr.set_line_cap(1)
         cr.set_source_rgb(*theme.with_alpha(theme.C.border, 1.0))
         cr.arc(cx, cy, r, 0, 2 * math.pi)
         cr.stroke()
 
-        # halo respirando (só quando há pressão)
+        # breathing halo (only when there is pressure)
         if v > 3:
             halo = theme.with_alpha(color, 0.07 + 0.10 * self.pulse * min(1.0, v / 40))
             cr.set_source_rgb(*halo)
@@ -104,7 +104,7 @@ class Gauge(Gtk.DrawingArea):
             cr.set_line_width(22)
             cr.stroke()
 
-        # arco de valor (começa no topo, sentido horário)
+        # value arc (starts at the top, clockwise)
         frac = v / 100.0
         start = -math.pi / 2
         cr.set_source_rgb(*color)
@@ -112,27 +112,27 @@ class Gauge(Gtk.DrawingArea):
         if frac > 0.002:
             cr.arc(cx, cy, r, start, start + 2 * math.pi * frac)
             cr.stroke()
-        # ponta arredondada
+        # rounded tip
         ex = cx + r * math.cos(start + 2 * math.pi * frac)
         ey = cy + r * math.sin(start + 2 * math.pi * frac)
         if frac > 0.002:
             cr.arc(ex, ey, 7, 0, 2 * math.pi)
             cr.fill()
 
-        # número grande
-        estado = "no stalls" if v < 5 else "leve" if v < 15 else "watch" if v < 35 else "travando"
+        # big number
+        estado = "no stalls" if v < 5 else "light" if v < 15 else "watch" if v < 35 else "stalling"
         disp = gb(self.avail)
-        # texto central: o conjunto inteiro é centrado no anel (não cada linha)
+        # center text: the whole block is centered in the ring (not each line)
         linhas = [(f"{v:.0f}%", 40, theme.C.text, 1, "Inter"),
                   (estado, 11, color, 0, "Inter")]
-        alturas = [t * 0.92 for (_, t, *_r) in linhas]     # altura aproximada de cada linha
+        alturas = [t * 0.92 for (_, t, *_r) in linhas]     # approximate height of each line
         total = sum(alturas) + 10 * (len(linhas) - 1)
         y = cy - total / 2
         for (txt, tam, cor, peso, fam), alt in zip(linhas, alturas):
             y += alt
             self._text(cr, cx, y, txt, tam, cor, weight=peso, family=fam)
             y += 10
-        # a palavra fica logo acima do conjunto número + estado (não mais no meio dele)
+        # the word sits just above the number + state block (no longer in the middle of it)
         self._text(cr, cx, cy - total / 2 - 9, "stalling now", 10, theme.C.text_dim, family="Inter Display")
         self._text(cr, cx, cy + r + 16, f"{disp} free of {gb(self.total)}", 11, theme.C.text_muted)
 
@@ -204,16 +204,16 @@ class AppRow(Gtk.Box):
         estado.get_style_context().add_class("apppill")
         self.pill = estado
         if app.frozen:
-            estado.set_text("pausado")
+            estado.set_text("paused")
             estado.get_style_context().add_class("frozen")
         elif app.applied.get("high", UNLIMITED) != UNLIMITED:
-            estado.set_text("freado")
+            estado.set_text("braked")
             estado.get_style_context().add_class("warn")
         elif app.applied.get("low", 0) > 0:
-            estado.set_text("protegido")
+            estado.set_text("protected")
             estado.get_style_context().add_class("ok")
         if estado.get_text():
-            top.pack_start(estado, False, False, 0)   # pílula vazia só vira bloco fantasma
+            top.pack_start(estado, False, False, 0)   # an empty pill is only a ghost block
 
         uso = Gtk.Label(label=mb(app.pss_kb), xalign=1)
         uso.get_style_context().add_class("uso")
@@ -337,8 +337,8 @@ class Window(Gtk.ApplicationWindow):
         self.bandeja = None
         self.last: Snapshot | None = None
         self._toasts: list[Gtk.Widget] = []
-        # a foto do app na barra de tarefas: usa o pacote de ícones instalado e, se ele não
-        # estiver lá (rodando do código-fonte), o próprio arquivo ao lado do código
+        # the app picture in the taskbar: uses the installed icon package and, if it is not
+        # there (running from source), the file that sits next to the code
         self.set_icon_name("stillpoint")
         for cand in (os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                   "packaging", "stillpoint.png"),
@@ -368,7 +368,7 @@ class Window(Gtk.ApplicationWindow):
         GLib.timeout_add(2500, self.refresh)
         GLib.idle_add(self.refresh)
 
-    # ───────────── cabeçalho ─────────────
+    # ───────────── header ─────────────
     def _header(self) -> Gtk.Widget:
         hb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         hb.get_style_context().add_class("nav")
@@ -411,7 +411,7 @@ class Window(Gtk.ApplicationWindow):
     def _set_tab(self, key: str) -> None:
         self.stack.set_visible_child_name(key)
         if key == "sistema" and getattr(self, "last", None) is not None:
-            self._fill_sistema(self.last)   # já abre com os números, sem esperar o próximo ciclo
+            self._fill_sistema(self.last)   # opens with the numbers already, no wait for the next cycle
         for b, k in zip(self.tab_buttons, ("agora", "apps", "sistema")):
             ctx = b.get_style_context()
             if k == key:
@@ -419,7 +419,7 @@ class Window(Gtk.ApplicationWindow):
             else:
                 ctx.remove_class("active")
 
-    # ───────────── página "Agora" ─────────────
+    # ───────────── "Now" page ─────────────
     def _page_now(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         box.set_border_width(20)
@@ -454,7 +454,7 @@ class Window(Gtk.ApplicationWindow):
         self.sw_auto = Gtk.Switch()
         self.sw_auto.set_valign(Gtk.Align.CENTER)
         self.sw_auto.connect("notify::active", self._alternar_auto)
-        # clicar no texto também liga/desliga (o interruptor sozinho é pequeno para mirar)
+        # clicking the text also toggles it (the switch alone is small to aim at)
         self.lbl_auto = Gtk.Button(label="Look after it automatically")
         self.lbl_auto.get_style_context().add_class("ghost")
         self.lbl_auto.set_relief(Gtk.ReliefStyle.NONE)
@@ -465,7 +465,7 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(linha_acoes, False, False, 0)
         return box
 
-    # ───────────── página "Apps" ─────────────
+    # ───────────── "Apps" page ─────────────
     def _page_apps(self) -> Gtk.Widget:
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         outer.set_border_width(20)
@@ -485,9 +485,9 @@ class Window(Gtk.ApplicationWindow):
         outer.pack_start(sw, True, True, 0)
         return outer
 
-    # ───────────── página "Sistema" ─────────────
+    # ───────────── "System" page ─────────────
     def _page_sistema(self) -> Gtk.Widget:
-        sw = Gtk.ScrolledWindow()                  # em tela baixa, rola em vez de cortar
+        sw = Gtk.ScrolledWindow()                  # on a short screen, scroll instead of cutting off
         sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_border_width(20)
@@ -531,13 +531,13 @@ class Window(Gtk.ApplicationWindow):
         card.pack_start(grid, False, False, 0)
         if nota:
             n = Gtk.Label(label=nota, xalign=0, wrap=True)
-            n.set_line_wrap_mode(2)                # texto longo quebra na palavra, não no caractere
+            n.set_line_wrap_mode(2)                # long text wraps at the word, not at a character
             n.get_style_context().add_class("small")
             card.pack_start(n, False, False, 0)
         box.pack_start(card, False, False, 0)
-        card.show_all()                    # cartões novos aparecem sem precisar de show_all na janela
+        card.show_all()                    # new cards appear without needing show_all on the window
 
-    # ───────────── rodapé ─────────────
+    # ───────────── footer ─────────────
     def _footer(self) -> Gtk.Widget:
         fb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         fb.set_border_width(12)
@@ -550,7 +550,7 @@ class Window(Gtk.ApplicationWindow):
         fb.pack_start(self.custo, False, False, 0)
         return fb
 
-    # ───────────── dados ─────────────
+    # ───────────── data ─────────────
     def refresh(self) -> bool:
         s = snapshot(self.cache)
         self.last = s
@@ -569,12 +569,12 @@ class Window(Gtk.ApplicationWindow):
                                    f"memory {p:.0f}% stalling, {gb(s.mem.available_kb)} available")
         self._fill_apps(s)
         if self.stack.get_visible_child_name() == "sistema" or not getattr(self, "_sistema_ok", False):
-            # primeira montagem já pronta: trocar de aba não mostra tela vazia
+            # first build already done: switching tabs does not show an empty screen
             self._fill_sistema(s)
             self._sistema_ok = True
         self.status.set_text(f"Updated at {GLib.DateTime.new_now_local().format('%H:%M:%S')}, "
                              f"{s.scan_ms:.0f} ms per measuring cycle")
-        self.custo.set_text(f"Stillpoint itself uses {self._self_rss():.0f} MB")  # honesto: é o que aparece no monitor
+        self.custo.set_text(f"Stillpoint itself uses {self._self_rss():.0f} MB")  # honest: it is what shows in the monitor
         return True
 
     def _self_rss(self) -> float:
@@ -626,7 +626,7 @@ class Window(Gtk.ApplicationWindow):
         if self.auto:
             self.pilula.set_text("automatic")
             ctx.add_class("ok")
-            self.estado_txt.set_text(f"Protegendo {foco.label}" if foco else "Watching windows and memory")
+            self.estado_txt.set_text(f"Protecting {foco.label}" if foco else "Watching windows and memory")
         else:
             self.pilula.set_text("you are in control")
             self.estado_txt.set_text("Turn on automatic below if you want it to look after the machine")
@@ -664,7 +664,7 @@ class Window(Gtk.ApplicationWindow):
     def _alternar_auto(self, sw, _gparam=None) -> None:
         self.auto = sw.get_active()
         if self.auto:
-            # aviso honesto: o que ele vai fazer, em palavras simples
+            # honest warning: what it is going to do, in plain words
             self.toast("Automatic on. It protects the app in front, brakes what is weighing behind "
                        "and releases on its own. Everything is given back on exit.", "accent")
         else:
@@ -677,7 +677,7 @@ class Window(Gtk.ApplicationWindow):
             return
         texto = self.filtro.get_text().strip().lower()
         apps = [a for a in s.apps if a.kind in ("app", "terminal", "sistema") and a.pss_kb > 20 * 1024]
-        # gerenciáveis primeiro; dentro de cada grupo, maiores primeiro
+        # manageable first; within each group, biggest first
         apps.sort(key=lambda a: (not a.controllable, a.kind != "app", -a.pss_kb))
         if texto:
             apps = [a for a in apps if texto in a.label.lower()]
@@ -695,10 +695,10 @@ class Window(Gtk.ApplicationWindow):
             self.apps_box.pack_start(row, False, False, 0)
         self.apps_box.show_all()
 
-    # ───────────── ações ─────────────
+    # ───────────── actions ─────────────
     def agir(self, a: App) -> None:
         st = a.applied
-        # soltar = desfazer tudo do app de uma vez (freio, proteção, pausa)
+        # release = undo everything for the app at once (brake, protection, pause)
         if a.controllable and (a.frozen or st.get("high", UNLIMITED) != UNLIMITED or st.get("low", 0) > 0):
             r = self.manager.reset(a)
             self.toast(f"{a.label} is back to normal." if r.ok else "Did not work: " + r.message,
@@ -722,7 +722,7 @@ class Window(Gtk.ApplicationWindow):
         elif st.get("low", 0) > 0:
             r = self.manager.unprotect(a)
         else:
-            # um app com sessão viva ganha o guia como teto: aperta só o excedente
+            # an app with a live session gets the guide as its ceiling: only the excess is squeezed
             teto = max(int(a.mb * 0.65), self.diretor.r.guidão_mb) if is_signal(a) else None
             if teto is not None and teto >= a.mb:
                 self.toast(f"{a.label} is already at its safe size — squeezing more would break it.", "warn")

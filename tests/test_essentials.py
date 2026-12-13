@@ -83,16 +83,16 @@ def test_infrastructure_is_essential():
 def test_terminals_and_shells_are_essential():
     assert ess.is_never_touch(FakeApp("bash", comm="bash"))
     assert ess.is_shell(FakeApp("bash", comm="bash"))
-    # um script correndo no terminal não é um app essencial
+    # a script running in the terminal is not an essential app
     assert ess.is_shell(FakeApp("grep", comm="grep", cmd="grep -r foo")) is False
-    # um app gráfico aberto a partir do terminal continua sendo app
+    # a graphical app opened from the terminal is still an app
     assert ess.is_shell(FakeApp("code", comm="code")) is False
 
 
 def test_live_sessions_are_signal_apps():
     assert ess.is_signal(FakeApp("DeepAI Code", comm="deepai-code"))
-    assert ess.is_signal(FakeApp("Qualquer nome", comm="zoom"))
-    # infraestrutura não é "sessão viva" só por estar ligada
+    assert ess.is_signal(FakeApp("Some name", comm="zoom"))
+    # infrastructure is not a "live session" just because it is running
     assert ess.is_signal(FakeApp("pipewire", comm="pipewire")) is False
 
 
@@ -101,38 +101,38 @@ def test_director_never_brakes_essentials_or_sessions():
     d = Director(m, Regras())
     apps = [FakeApp("Pipewire", comm="pipewire"),
             FakeApp("DeepAI Code", comm="deepai-code"),
-            FakeApp("Só jogo", comm="jogo", mb=2000)]
+            FakeApp("Just a game", comm="jogo", mb=2000)]
     d.step(FakeSnap(apps, pressure=30.0), [])
     nomes = [c[1] for c in m.calls if c[0] == "brake"]
     assert "Pipewire" not in nomes
-    assert "DeepAI Code" not in nomes        # sessão viva nunca é freiada pela automação
-    assert "Só jogo" in nomes                 # o pesado comum continua sendo
+    assert "DeepAI Code" not in nomes        # a live session is never braked by the automation
+    assert "Just a game" in nomes                 # the ordinary heavy one still is
 
 
 def test_guide_never_squeezes_below_minimum_size():
     m = FakeManager()
     d = Director(m, Regras())
-    apps = [FakeApp("Pequeno", comm="pequeno", mb=1400)]     # já abaixo do guia (1536 MB)
+    apps = [FakeApp("Small", comm="small", mb=1400)]     # already below the guide (1536 MB)
     d.step(FakeSnap(apps, pressure=40.0), [])
-    assert not [c for c in m.calls if c[0] == "brake"], "não aperta abaixo do guia"
+    assert not [c for c in m.calls if c[0] == "brake"], "does not squeeze below the guide"
 
 
 def test_guide_stops_the_brake_when_it_makes_things_worse():
     m = FakeManager()
     d = Director(m, Regras())
-    apps = [FakeApp("Pesado", comm="pesado", mb=3000)]
+    apps = [FakeApp("Heavy", comm="heavy", mb=3000)]
     d.step(FakeSnap(apps, pressure=40.0), [])
     assert [c for c in m.calls if c[0] == "brake"]
-    # linha de base: 4 min calmos (2 ciclos); depois do freio: 3 ciclos de 2 travamentos
+    # baseline: 4 calm min (2 cycles); after the brake: 3 cycles of 2 stalls
     agora = time.time()
-    d.guia.hist = [(agora - 400, _ore(0)), (agora - 300, _ore(0)),   # antes: 5 min sem travamentos
-                   (agora - 225, _ore(2)), (agora - 180, _ore(2)),  # depois: 6 travamentos
+    d.guia.hist = [(agora - 400, _ore(0)), (agora - 300, _ore(0)),   # before: 5 min without stalls
+                   (agora - 225, _ore(2)), (agora - 180, _ore(2)),  # after: 6 stalls
                    (agora - 140, _ore(2)), (agora - 100, _ore(2)),
                    (agora - 60, _ore(2)), (agora - 20, _ore(2))]
-    d.st.freios = {"app:pesado": agora - 240}              # freou há 4 min
+    d.st.freios = {"app:heavy": agora - 240}              # braked 4 min ago
     assert d._freio_piorou() is True
     assert d.guia.pausado is True
-    # e com o guia pausado, o freio não volta
+    # and with the guide paused, the brake does not come back
     m.calls.clear()
     d.step(FakeSnap(apps, pressure=40.0), [])
     assert not [c for c in m.calls if c[0] == "brake"]
@@ -141,13 +141,13 @@ def test_guide_stops_the_brake_when_it_makes_things_worse():
 def test_guide_needs_baseline_before_judging():
     m = FakeManager()
     d = Director(m, Regras())
-    apps = [FakeApp("Pesado", comm="pesado", mb=3000)]
+    apps = [FakeApp("Heavy", comm="heavy", mb=3000)]
     d.step(FakeSnap(apps, pressure=40.0), [])
     agora = time.time()
-    d.guia.hist = [(agora - 30, _ore(0)), (agora - 10, _ore(5))]     # freou faz 10 s
-    d.st.freios = {"app:pesado": agora - 10}
+    d.guia.hist = [(agora - 30, _ore(0)), (agora - 10, _ore(5))]     # braked 10 s ago
+    d.st.freios = {"app:heavy": agora - 10}
     assert agora - (agora - 10) < 180
-    assert d._freio_piorou() is False, "menos de 3 min depois do freio não decide nada"
+    assert d._freio_piorou() is False, "less than 3 min after the brake decides nothing"
     assert BOOT_MINIMO_S >= 120
 
 
@@ -155,7 +155,7 @@ def test_stall_counter_reads_kernel_totals():
     g = Guide()
     snap1 = types.SimpleNamespace(mem_psi=types.SimpleNamespace(full_total_us=10e6),
                                   io_psi=types.SimpleNamespace(full_total_us=5e6))
-    snap2 = types.SimpleNamespace(mem_psi=types.SimpleNamespace(full_total_us=13.5e6),   # +3,5 s
+    snap2 = types.SimpleNamespace(mem_psi=types.SimpleNamespace(full_total_us=13.5e6),   # +3.5 s
                                   io_psi=types.SimpleNamespace(full_total_us=12e6))
     g.ciclo(snap1, 1000.0)
     c = g.ciclo(snap2, 1003.0)
@@ -163,13 +163,13 @@ def test_stall_counter_reads_kernel_totals():
 
 
 if __name__ == "__main__":
-    falhas = 0
-    for nome, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_")):
+    failures = 0
+    for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_")):
         try:
             fn()
-            print(f"ok    {nome}")
+            print(f"ok    {name}")
         except AssertionError as e:
-            falhas += 1
-            print(f"FALHA {nome}: {e}")
-    print("falhas: %d" % falhas if falhas else "tudo certo")
-    sys.exit(1 if falhas else 0)
+            failures += 1
+            print(f"FAILED {name}: {e}")
+    print("failures: %d" % failures if failures else "all good")
+    sys.exit(1 if failures else 0)

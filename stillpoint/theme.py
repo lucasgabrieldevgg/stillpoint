@@ -1,8 +1,8 @@
-"""Tema do Stillpoint: cores semânticas (tokens) + CSS desenhado à mão.
+"""Stillpoint theme: semantic colors (tokens) + hand-drawn CSS.
 
-Paleta: fundo neutro quente-escuro, um acento só (verde-menta = "respira"), e cores de
-status reservadas para status. Contrastes verificados (texto ≥ 4,5:1, ícones ≥ 3:1).
-Tipografia: Inter (SIL OFL, embutida no pacote) — Silkscreen só em rótulos pequenos.
+Palette: warm dark neutral background, a single accent (mint green = "breathing"), and status
+colors reserved for status. Contrasts checked (text ≥ 4.5:1, icons ≥ 3:1).
+Typography: Inter (SIL OFL, bundled in the package) — Silkscreen only in small labels.
 """
 import os
 
@@ -19,9 +19,9 @@ class C:
     text = (0.93, 0.94, 0.95)
     text_muted = (0.62, 0.65, 0.69)
     text_dim = (0.46, 0.49, 0.53)
-    accent = (0.86, 0.55, 0.06)         # âmbar-sinal #DB8C0F (acento único, instrumento)
+    accent = (0.86, 0.55, 0.06)         # signal amber #DB8C0F (single accent, instrument)
     accent_dim = (0.45, 0.42, 0.30)
-    warn = (0.98, 0.45, 0.32)           # laranja-coral (pressão)
+    warn = (0.98, 0.45, 0.32)           # coral orange (pressure)
     danger = (0.96, 0.45, 0.42)         # coral
     info = (0.50, 0.72, 0.98)
 
@@ -35,7 +35,7 @@ def with_alpha(rgb: tuple[float, float, float], a: float) -> tuple[float, float,
 
 
 def pressure_color(v: float) -> tuple[float, float, float]:
-    """0–100% de 'trava do sistema' → cor de status."""
+    """0–100% of 'system stall' → status color."""
     if v < 10:
         return C.accent
     if v < 30:
@@ -43,7 +43,7 @@ def pressure_color(v: float) -> tuple[float, float, float]:
     return C.danger
 
 
-# ícones desenhados em código (sem emoji, sem pacote de ícones): 16×16, traço 1,5 px
+# icons drawn in code (no emoji, no icon pack): 16×16, 1.5 px stroke
 SVG_OLHO = """<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>
 <path d='M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' fill='none'
  stroke='{cor}' stroke-width='1.5' stroke-linejoin='round'/><circle cx='8' cy='8' r='2' fill='{cor}'/></svg>"""
@@ -62,15 +62,15 @@ CSS = f"""
 
 window, .root {{ background: {rgba(C.bg)}; color: {rgba(C.text)}; }}
 
-/* interruptor: pílula com bolinha. O GTK desenha o knob transbordando e o min-height global
-   dos botões esticava a pílula; aqui a altura é fixa e o knob se move pela margem. */
+/* switch: pill with a knob. GTK draws the knob overflowing and the global button
+   min-height stretched the pill; here the height is fixed and the knob moves by margin. */
 switch {{
   min-width: 46px; min-height: 26px; padding: 0; margin: 0;
   background: {rgba(C.surface_raised)}; border: 1px solid {rgba(C.border)}; border-radius: 999px;
   transition: background 140ms ease-out, border-color 140ms ease-out;
 }}
-/* o GTK define um tamanho fixo para o interruptor; estas duas linhas deixam a altura do
-   knob (e o min-height/max-height da pílula) mandarem no desenho */
+/* GTK sets a fixed size for the switch; these two lines let the knob height
+   (and the pill min-height/max-height) rule the drawing */
 switch slider {{ min-width: 20px; min-height: 20px; }}
 switch trough {{ border: none; background: transparent; }}
 switch:hover {{ border-color: {rgba(C.text_dim)}; }}
@@ -84,7 +84,7 @@ switch slider {{
 switch:checked slider {{ background: #FFFFFF; margin-left: 21px; }}
 switch:disabled {{ opacity: 0.45; }}
 
-/* títulos e textos */
+/* headings and text */
 .brand {{ font-family: 'Inter'; font-weight: 700; font-size: 15px; letter-spacing: 0.2px; color: {rgba(C.text)}; }}
 .brand-sub {{ font-family: 'Inter'; font-size: 11px; color: {rgba(C.text_dim)}; }}
 .h1 {{ font-family: 'Inter Display'; font-weight: 700; font-size: 22px; color: {rgba(C.text)}; }}
@@ -95,19 +95,19 @@ switch:disabled {{ opacity: 0.45; }}
 .uso {{ font-family: 'Inter Display'; font-weight: 600; font-size: 13.5px; color: {rgba(C.text)}; }}
 .pill.apppill {{ min-height: 0px; padding: 1px 7px; }}
 .approw button:not(.eye) {{ min-height: 26px; padding: 2px 11px; }}
-/* o "Aliviar" é a ação principal: um pouco mais alto que os outros botões */
+/* "Ease" is the main action: a little taller than the other buttons */
 button.primary {{ min-height: 30px; padding-left: 16px; padding-right: 16px; }}
 .approw button {{ min-width: 0px; }}
-/* sem "pílula de slider" em botões só de ícone */
+/* no "slider pill" on icon-only buttons */
 button.eye {{ min-width: 26px; min-height: 26px; padding: 2px; border-radius: 8px; }}
 .label {{ font-family: 'Inter Display'; font-weight: 600; font-size: 11px; color: {rgba(C.text_dim)}; }}
 .num {{ font-family: 'Inter Display'; font-weight: 700; font-size: 15px; color: {rgba(C.text)}; }}
 
-/* cartões */
+/* cards */
 .card {{ background: {rgba(C.surface)}; border-radius: 14px; border: 1px solid {rgba(C.border)}; }}
 .card-hi {{ background: {rgba(C.surface)}; border-radius: 14px; border: 1px solid {rgba(C.accent, 0.45)}; }}
 
-/* botões */
+/* buttons */
 button {{
   font-family: 'Inter'; font-weight: 600; font-size: 12.5px;
   background: {rgba(C.surface_raised)}; color: {rgba(C.text)};
@@ -125,7 +125,7 @@ button.ghost:hover {{ background: {rgba(C.surface_raised)}; color: {rgba(C.text)
 button.danger {{ background: {rgba(C.danger, 0.14)}; color: {rgba(C.danger)}; border-color: {rgba(C.danger, 0.5)}; }}
 button.icon {{ min-width: 32px; padding: 6px; }}
 
-/* linha de app */
+/* app row */
 .approw {{ padding: 10px 12px; border-radius: 12px; }}
 .approw:hover {{ background: {rgba(C.surface_raised)}; }}
 .appname {{ font-family: 'Inter'; font-weight: 600; font-size: 13.5px; color: {rgba(C.text)}; }}
@@ -142,7 +142,7 @@ button.icon {{ min-width: 32px; padding: 6px; }}
 .pill.danger {{ color: {rgba(C.danger)}; border-color: {rgba(C.danger, 0.45)}; background: {rgba(C.danger, 0.08)}; }}
 .pill.frozen {{ color: {rgba(C.info)}; border-color: {rgba(C.info, 0.45)}; background: {rgba(C.info, 0.08)}; }}
 
-/* navegação */
+/* navigation */
 .nav {{ background: {rgba(C.bg)}; border-bottom: 1px solid {rgba(C.border)}; }}
 .tab {{
   font-family: 'Inter'; font-weight: 600; font-size: 12.5px; color: {rgba(C.text_dim)};
@@ -154,7 +154,7 @@ button.icon {{ min-width: 32px; padding: 6px; }}
 
 .tabs button {{ padding-left: 0; padding-right: 0; }}
 
-/* notificações internas */
+/* in-app notifications */
 .toast {{ background: {rgba(C.surface_raised)}; border: 1px solid {rgba(C.border)}; border-radius: 12px; padding: 10px 12px; }}
 .toast-accent {{ border-left: 3px solid {rgba(C.accent)}; }}
 .toast-warn {{ border-left: 3px solid {rgba(C.warn)}; }}
@@ -167,7 +167,7 @@ scrollbar slider:hover {{ background: {rgba(C.text_dim)}; }}
 
 
 def load_css(screen) -> None:
-    """Aplica o CSS na tela (as fontes já foram registradas por install_fonts)."""
+    """Applies the CSS to the screen (the fonts were already registered by install_fonts)."""
     from gi.repository import Gtk
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS.encode("utf-8"))
@@ -175,7 +175,7 @@ def load_css(screen) -> None:
 
 
 def _load_fonts_dir(path: str) -> None:
-    """Registra um diretório de fontes só para este processo (fontconfig app fonts)."""
+    """Registers a font directory for this process only (fontconfig app fonts)."""
     import ctypes
     try:
         fc = ctypes.CDLL("libfontconfig.so.1")
@@ -200,8 +200,8 @@ def font_file(names: list[str]) -> str | None:
 
 
 def xft_font_path() -> str:
-    """Lista de fontes (caminho completo) para o Xft usar — garante as fontes embutidas
-    mesmo em quem não tem Inter instalado. Formato do Xft: caminho:size=...:antialias=true"""
+    """Font list (full path) for Xft to use — it guarantees the bundled fonts
+    even for someone who does not have Inter installed. Xft format: path:size=...:antialias=true"""
     if not os.path.isdir(FONT_DIR):
         return ""
     partes = []

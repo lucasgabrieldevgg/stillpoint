@@ -1,12 +1,12 @@
-"""Ícone na bandeja via StatusNotifierItem (padrão aberto, sem pacote extra).
+"""Tray icon via StatusNotifierItem (open standard, no extra package).
 
-Por que não `Gtk.StatusIcon`: nesta máquina (XFCE 4.18) o ícone se embute na bandeja
-(`is_embedded() == True`, tipo GtkPlug), mas o painel não pinta o conteúdo — medido com
-captura de tela. O SNI é o caminho suportado por XFCE, KDE, GNOME (extensão), LXQt e
-barbeiros Wayland; o painel busca as propriedades por D-Bus e desenha.
+Why not `Gtk.StatusIcon`: on this machine (XFCE 4.18) the icon does embed in the tray
+(`is_embedded() == True`, GtkPlug type), but the panel does not paint the content — measured with
+a screenshot. SNI is the path supported by XFCE, KDE, GNOME (extension), LXQt and
+Wayland bars; the panel fetches the properties over D-Bus and draws them.
 
-O desenho é nosso (Cairo): um pulso com anel aberto + núcleo, que muda de cor com o
-estado. O menu usa `com.canonical.dbusmenu`.
+The drawing is ours (Cairo): a pulse with an open ring + core, which changes color with the
+state. The menu uses `com.canonical.dbusmenu`.
 """
 from __future__ import annotations
 
@@ -134,7 +134,7 @@ class _Menu:
 
     @staticmethod
     def _variantes(filhos):
-        # (i a{sv} av) — o terceiro campo é uma lista de variantes
+        # (i a{sv} av) — the third field is a list of variants
         return [GLib.Variant("(ia{sv}av)", (i, p, [])) for i, p, _ in filhos]
 
     def _chamada(self, conexao, _rem, _cam, _iface, metodo, params, inv):
@@ -161,7 +161,7 @@ class _Menu:
 
 
 class _ItemSNI:
-    """O objeto que a bandeja consulta: identidade, desenho atual e cliques."""
+    """The object the tray queries: identity, current drawing and clicks."""
 
     def __init__(self, on_abrir, on_menu) -> None:
         self.on_abrir = on_abrir
@@ -224,7 +224,7 @@ class Tray:
                                       self._item.on_method, self._item.props, None)
             self._menu.registrar(self._bus)
             Gio.bus_own_name_on_connection(self._bus, self.nome, 0, self._no_bus, None)
-        except Exception as e:      # bandeja é acessório: nunca derruba o Stillpoint
+        except Exception as e:      # the tray is an accessory: it never takes Stillpoint down
             self.motivo = f"{type(e).__name__}: {e}"
 
     def _no_bus(self, conexao, nome) -> None:
@@ -238,7 +238,7 @@ class Tray:
             self.ativo = True
             GLib.timeout_add(700, self._anunciar)
         except Exception as e:
-            self.motivo = f"sem bandeja: {e}"
+            self.motivo = f"no tray: {e}"
 
     def _anunciar(self) -> bool:
         self._emitir("NewIcon")

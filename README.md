@@ -51,7 +51,7 @@ Ubuntu, Debian, Fedora and Arch (`python3-gi`, `python3-cairo`).
 git clone https://github.com/lucasgabrieldevgg/stillpoint.git && cd stillpoint
 ./packaging/install.sh              # installs to ~/.local, adds a menu entry
 ./packaging/install.sh --autostart  # also opens with the session
-stillpoint                             # run it
+stillpoint                          # run it
 ./packaging/install.sh --uninstall  # remove what it installed
 ```
 
@@ -59,7 +59,7 @@ Prefer no install? `./packaging/stillpoint` runs straight from the checkout.
 
 Closing the window leaves Stillpoint in the tray (StatusNotifierItem — XFCE, KDE, GNOME and
 LXQt panels all host it). Left click opens the window; right click has the four things that
-matter: open, take care automatically, release everything, quit.
+matter: open, look after it automatically, release everything, quit.
 
 ## Windows
 

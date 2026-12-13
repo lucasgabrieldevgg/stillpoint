@@ -1,21 +1,21 @@
-"""Ações reais de gestão de memória sobre os cgroups do usuário — todas reversíveis.
+"""Real memory management actions on the user's cgroups — all reversible.
 
-O que cada ação usa e por quê (tudo verificado nesta máquina, ver RESEARCH-EVIDENCIA.md):
+What each action uses and why (all verified on this machine, see RESEARCH-EVIDENCIA.md):
 
-  proteger(app)   memory.low = N         → o kernel evita expulsar esse app enquanto o
-                                           resto puder ser recuperado. Efeito medido:
-                                           -38% no tempo do app principal sob pressão.
-                  memory.swap.high = N   → limita quanto do app vai para swap (evita a
-                                           lentidão de voltar do disco).
-  frear(app, N)   memory.high = N        → o kernel pressiona só esse app a devolver
-                                           memória (sem matar), aliviando o resto.
-  pausar(app)     cgroup.freeze = 1      → congela todos os processos do app, liberando
-                                           CPU e impedindo que ele peça mais memória;
-                                           reversível a qualquer instante.
-  nunca_fechar    oom_score_adj = -1000  → moderado: -200 (menos "irritante" para o kernel).
+  protect(app)    memory.low = N         → the kernel avoids evicting that app while the
+                                           rest can still be reclaimed. Measured effect:
+                                           -38% in the main app's time under pressure.
+                  memory.swap.high = N   → limits how much of the app goes to swap (avoids
+                                           the slowness of coming back from disk).
+  brake(app, N)   memory.high = N        → the kernel presses only that app to give back
+                                           memory (without killing), easing the rest.
+  pause(app)      cgroup.freeze = 1      → freezes all the app's processes, freeing
+                                           CPU and stopping it from asking for more memory;
+                                           reversible at any moment.
+  never_close     oom_score_adj = -1000  → moderate: -200 (less "annoying" to the kernel).
 
-Toda ação é aplicada e registrada em `settings` com o valor anterior, para que
-"desfazer" devolva o sistema exatamente como estava.
+Every action is applied and recorded in `settings` with the previous value, so that
+"undo" gives the system back exactly as it was.
 """
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ MB = 1 << 20
 
 
 def systemd_run(a: App) -> tuple[bool, str]:
-    """Abre um escopo systemd do usuário com low/high/env do app. Não exige root.
-    O app é iniciado pelo .desktop; se não houver caminho, avisa honestamente."""
+    """Opens a user systemd scope with the app's low/high/env. It does not need root.
+    The app is started by the .desktop; if there is no path, it says so honestly."""
     import glob
     import shutil
     import subprocess
@@ -56,7 +56,7 @@ def systemd_run(a: App) -> tuple[bool, str]:
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"could not start it: {e}"
     if r.returncode != 0:
-        return False, (r.stderr or "systemd-run recusou").strip().splitlines()[-1][:160]
+        return False, (r.stderr or "systemd-run refused").strip().splitlines()[-1][:160]
     return True, f"{a.label} now opens inside its own protected memory scope (low 256 MB)"
 
 
@@ -70,22 +70,22 @@ class ActionResult:
 @dataclass
 class Rules:
     """Preferences Stillpoint honours automatically (all optional)."""
-    auto_aliviar: bool = True       # sob pressão, frear o app que mais cresce (com pedido/aviso)
-    proteger_foco: bool = True      # o app que você está usando recebe memory.low
-    pausar_ociosos: bool = False    # pausar apps parados há X min (ligado por você)
+    auto_aliviar: bool = True       # under pressure, brake the app that grows most (with request/warning)
+    proteger_foco: bool = True      # the app you are using gets memory.low
+    pausar_ociosos: bool = False    # pause apps idle for X min (turned on by you)
     ociosos_minutos: int = 15
     nunca_pausar: set[str] = field(default_factory=set)
 
 
 class Manager:
     def __init__(self) -> None:
-        self.undo: list[dict] = []          # pilha de alterações (mais recente por último)
+        self.undo: list[dict] = []          # stack of changes (most recent last)
         self.settings: dict[str, dict] = {}  # app key → {"low": int, "high": int, ...}
         self.actions_log: list[tuple[float, str]] = []
-        self.brake_ttl = 600.0            # freio automático expira sozinho (proteção contra ficar esquecido)
+        self.brake_ttl = 600.0            # an automatic brake expires on its own (protection against being forgotten)
         self.brake_until: dict[str, float] = {}
 
-    # ───────────── leitura de estado ─────────────
+    # ───────────── state reading ─────────────
     def settings_for(self, a: App) -> dict:
         return self.settings.get(a.key, {})
 
@@ -112,9 +112,9 @@ class Manager:
                 (msgs if r.ok else fail).append(f"{name}={val}")
         return ActionResult(not fail, "; ".join(fail) if fail else "; ".join(sorted(set(msgs))))
 
-    # ───────────── ações ─────────────
+    # ───────────── actions ─────────────
     def protect(self, a: App, low_mb: int = 300, swap_mb: int = 64) -> ActionResult:
-        """Protege o app do OOM/swap: o resto do sistema sai primeiro."""
+        """Protects the app from the OOM/swap: the rest of the system leaves first."""
         low_mb = max(16, min(low_mb, 2560))
         r = self._apply_all(a, {"memory.low": str(low_mb * MB), "memory.swap.high": str(swap_mb * MB)})
         if r.ok:
@@ -179,20 +179,20 @@ class Manager:
             return ActionResult(True, "ok")
         return ActionResult(False, "The system did not allow changing the priority of some processes")
 
-    # ───────────── apps sem escopo próprio ─────────────
-    ESTADOS_PESADOS = {"S", "T", "t", "Z", "X"}   # dormindo/parado/zumbi
+    # ───────────── apps without a scope of their own ─────────────
+    ESTADOS_PESADOS = {"S", "T", "t", "Z", "X"}   # sleeping/stopped/zombie
 
     def scopeable(self, a: App) -> bool:
-        """Dá para abrir um escopo de memória só para este app? Precisa ser um app de desktop
-        (tem .desktop) e nenhum processo já viver num escopo de um app (senão ficaria proibido)."""
+        """Can a memory scope be opened for this app alone? It must be a desktop app
+        (it has a .desktop) and no process may already live in an app's scope (otherwise it would be forbidden)."""
         if not (a.key.startswith("app:") and a.kind in ("app", "terminal")):
             return False
-        # já dividido por um escopo anterior: nada a fazer
+        # already split by an earlier scope: nothing to do
         return not any(("/user@1000.service/app.slice/stillpoint-" in c) for c in a.cgroups)
 
     def open_app(self, a: App, helper=None) -> ActionResult:
-        """Sob pressão: abre um escopo próprio para o app e o protege. Funciona para o app
-        que você abrir em seguida (pelo menu) — sem fechar nem reiniciar nada."""
+        """Under pressure: opens a scope of its own for the app and protects it. It works for the app
+        you open next (from the menu) — without closing or restarting anything."""
         if not self.scopeable(a):
             return ActionResult(False, "This app has no identity of its own to split memory with")
         if helper is None:
@@ -225,10 +225,10 @@ class Manager:
         self.actions_log.append((time.time(), msg))
         del self.actions_log[:-200]
 
-    # ───────────── modo automático ─────────────
+    # ───────────── automatic mode ─────────────
     def auto_relief(self, snapshot, rules: Rules, threshold: float = 25.0) -> list[str]:
-        """Com pressão alta (PSI full avg10 ≥ threshold), freia os apps grandes que não
-        estão protegidos nem pausados. Retorna avisos para UI."""
+        """With high pressure (PSI full avg10 ≥ threshold), brakes the big apps that are
+        neither protected nor paused. Returns warnings for the UI."""
         warnings: list[str] = []
         if not rules.auto_aliviar:
             return warnings

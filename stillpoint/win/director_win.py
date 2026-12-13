@@ -37,6 +37,20 @@ try:
 except Exception:                                                # pragma: no cover
     RULES_SOURCE = "stillpoint.win.director_win"                    # the local definitions below
 
+    @dataclass
+    class _Decisao:
+        """Local fallback, identical fields to `stillpoint.director.Decisao`.
+
+        The Linux director cannot import on Windows (`stillpoint.collector` calls
+        `os.getuid()` at module level), so without this the subclass below raised
+        NameError and broke the Windows build.
+        """
+
+        when: float
+        action: str        # protect | brake | pause | release | undo
+        app: str
+        motivo: str
+
 
 @dataclass
 class Regras:

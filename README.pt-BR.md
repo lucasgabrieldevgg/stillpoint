@@ -8,6 +8,39 @@ Essencial por padrão: servidores de áudio e entrada, painel, sessão, terminal
 
 ![Stillpoint no Linux](docs/screenshot-linux.png)
 
+## Baixar
+
+Ainda não há release empacotada — nada de `.exe` nem AppImage por enquanto. O que dá para
+baixar hoje é o código-fonte, e ele roda como está:
+
+**Linux** — baixe, descompacte e instale (sem root, instala em `~/.local`):
+
+https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+
+```bash
+unzip stillpoint-main.zip && cd stillpoint-main
+./packaging/install.sh
+stillpoint
+```
+
+**Windows** — o mesmo download, e rode o porte PySide6 a partir do código:
+
+https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+
+```bat
+pip install --user PySide6
+python -m stillpoint.win.app_win
+```
+
+Para gerar um `Stillpoint.exe` de arquivo único você mesmo (no Windows):
+`pyinstaller --noconsole --onefile --name Stillpoint stillpoint/win/app_win.py`.
+O porte Windows ainda não foi testado numa máquina Windows de verdade — leia
+[WINDOWS.md](WINDOWS.md) para saber exatamente o que funciona e o que é estimativa.
+
+Os binários empacotados, quando existirem, serão publicados aqui:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases
+
 ## O que ele realmente muda
 
 No Linux, o kernel já expõe tudo o que é preciso para dividir memória entre apps: control groups (cgroup v2). O Stillpoint usa isso com as permissões que o usuário já tem — sem root, sem pacotes novos.

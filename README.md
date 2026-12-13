@@ -16,6 +16,39 @@ than before, Stillpoint releases it and stops itself for ten minutes.
 
 ![Stillpoint on Linux](docs/screenshot-linux.png)
 
+## Download
+
+There is no packaged release yet — no `.exe`, no AppImage. What you can download today is
+the source, and it runs as-is:
+
+**Linux** — download, unzip, install (no root, installs to `~/.local`):
+
+https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+
+```bash
+unzip stillpoint-main.zip && cd stillpoint-main
+./packaging/install.sh
+stillpoint
+```
+
+**Windows** — same download, then run the PySide6 port from source:
+
+https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+
+```bat
+pip install --user PySide6
+python -m stillpoint.win.app_win
+```
+
+To build a single-file `Stillpoint.exe` yourself (on Windows):
+`pyinstaller --noconsole --onefile --name Stillpoint stillpoint/win/app_win.py`.
+The Windows port has not been tested on a real Windows machine yet — read
+[WINDOWS.md](WINDOWS.md) for exactly what works and what is estimated.
+
+Packaged binaries, when they exist, will be published here:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases
+
 ## What it really changes
 
 On Linux the kernel already exposes everything needed to divide memory between apps:

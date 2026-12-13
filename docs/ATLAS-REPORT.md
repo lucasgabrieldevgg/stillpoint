@@ -173,7 +173,18 @@ it slipped through at exactly the layer where a fake was easier than the real th
 
 ---
 
-## 7. Verdict
+## 7. What ATLAS could not know (and should not be blamed for)
+
+- **This machine's facts.** ATLAS is general guidance; every specific number (the HDD that
+  fails reads for 31 s, zram coming from `zram-tools`, no `systemd-oomd` installed) came from
+  measuring this laptop, not from the pack.
+- **Package versions.** The kernel, GTK and XFCE behaviour of Linux Mint 22.3 is documented
+  in primary sources that ATLAS routes to, but the pack does not carry them; it points.
+  That is the right design, and it means the agent must always check the host.
+- **The owner's taste.** ATLAS gives rules (one accent, no emoji); the final "bonito" is the
+  owner's judgement, and she said it in her own words each time. No pack can shortcut that.
+
+## 8. Verdict
 
 - **Used as intended:** yes. Entry ritual, routing, formations, evidence gate, security
   and consent — all of it shaped real decisions, not just text.

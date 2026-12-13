@@ -6,7 +6,7 @@
 
 Essencial por padrão: servidores de áudio e entrada, painel, sessão, terminal e qualquer app com sessão viva (conversa, chamada, documento aberto) nunca são freados nem congelados — nem pela automação, nem por clique. Se o freio piorar as travadas, o Stillpoint solta o freio e para sozinho por dez minutos.
 
-![Stillpoint no Linux](docs/screenshot-linux.png)
+![Stillpoint no Linux](docs/screenshot-linux.svg)
 
 ## Baixar
 

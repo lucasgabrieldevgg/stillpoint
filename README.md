@@ -14,7 +14,7 @@ any app carrying a live session (a conversation, a call, an open document) are n
 or frozen — by the automation or by a click. If the brake ever makes the machine stall more
 than before, Stillpoint releases it and stops itself for ten minutes.
 
-![Stillpoint on Linux](docs/screenshot-linux.png)
+![Stillpoint on Linux](docs/screenshot-linux.svg)
 
 ## Download
 

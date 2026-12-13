@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Stillpoint
+GenericName=Memory pressure manager
+Comment=Protects the app in focus and eases memory pressure, reversibly
+Exec=stillpoint
+TryExec=stillpoint
+Icon=stillpoint
+Terminal=false
+Categories=System;Monitor;
+Keywords=memory;ram;swap;performance;lag;pressure;
+StartupNotify=true
+StartupWMClass=Stillpoint

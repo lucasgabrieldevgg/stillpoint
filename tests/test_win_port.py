@@ -22,10 +22,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from respiro.win import autostart_win, collector_win as cw, director_win, platform_check  # noqa: E402
-from respiro.win import manager_win, sim_win, theme_win, tray_win  # noqa: E402
-from respiro.win.collector_win import C  # noqa: E402
-from respiro.win.sim_win import SimApi  # noqa: E402
+from stillpoint.win import autostart_win, collector_win as cw, director_win, platform_check  # noqa: E402
+from stillpoint.win import manager_win, sim_win, theme_win, tray_win  # noqa: E402
+from stillpoint.win.collector_win import C  # noqa: E402
+from stillpoint.win.sim_win import SimApi  # noqa: E402
 
 # The simulation keeps one parent for the desktop (explorer, pid 1000, safe-listed): that is
 # why the grouping tests, not production code, own the numbers. Real Windows pids are
@@ -34,10 +34,10 @@ from respiro.win.sim_win import SimApi  # noqa: E402
 DESKTOP_PARENT = 1000
 
 WIN_MODULES = [
-    "respiro.win", "respiro.win.platform_check", "respiro.win.collector_win",
-    "respiro.win.manager_win", "respiro.win.sim_win", "respiro.win.autostart_win",
-    "respiro.win.director_win", "respiro.win.theme_win", "respiro.win.ui_win",
-    "respiro.win.tray_win", "respiro.win.app_win",
+    "stillpoint.win", "stillpoint.win.platform_check", "stillpoint.win.collector_win",
+    "stillpoint.win.manager_win", "stillpoint.win.sim_win", "stillpoint.win.autostart_win",
+    "stillpoint.win.director_win", "stillpoint.win.theme_win", "stillpoint.win.ui_win",
+    "stillpoint.win.tray_win", "stillpoint.win.app_win",
 ]
 
 try:                                     # optional: real Qt, only on a machine that has it
@@ -105,7 +105,7 @@ def test_platform_check():
 
 
 def test_entry_point_prints_message_on_linux():
-    r = subprocess.run([sys.executable, "-m", "respiro.win.app_win"], cwd=ROOT,
+    r = subprocess.run([sys.executable, "-m", "stillpoint.win.app_win"], cwd=ROOT,
                        capture_output=True, text=True, timeout=60)
     if sys.platform.startswith("win"):
         return
@@ -116,7 +116,7 @@ def test_entry_point_prints_message_on_linux():
 
 def test_all_files_compile():
     import py_compile
-    win_dir = os.path.join(ROOT, "respiro", "win")
+    win_dir = os.path.join(ROOT, "stillpoint", "win")
     for f in sorted(os.listdir(win_dir)):
         if f.endswith(".py"):
             py_compile.compile(os.path.join(win_dir, f), doraise=True)
@@ -203,7 +203,7 @@ def test_protected_processes_are_skipped_not_fatal():
 
 def test_manager_app_is_recognised_by_name_even_with_another_pid():
     api = SimApi(foreground=0)
-    api.add(7777, 1000, "Respiro.exe", 40)
+    api.add(7777, 1000, "Stillpoint.exe", 40)
     kinds = {a.root_pid: a.kind for a in cw.scan_apps(api)}
     assert kinds[7777] == "self" and kinds[1100] == "self"
 
@@ -372,7 +372,7 @@ def test_protect_raises_priority_and_is_honest_about_memory_low():
     m = api.manager()
     chrome = app_of(api, 2000)
     r = m.protect(chrome)
-    assert r.ok and "never trimmed by Respiro" in r.message
+    assert r.ok and "never trimmed by Stillpoint" in r.message
     assert "memory.low" in inspect.getdoc(m.protect) and "best effort" in inspect.getdoc(m.protect)
     assert all(api.procs[p].priority == C.ABOVE_NORMAL_PRIORITY_CLASS for p in chrome.pids)
     assert m.is_protected(chrome.key)
@@ -510,23 +510,23 @@ def test_open_paused_is_not_undone_by_close():
 def test_autostart_uses_only_hkcu_run_and_toggles():
     reg = FakeWinreg()
     assert not autostart_win.is_enabled(reg)
-    assert autostart_win.enable(reg, command='"C:\\Apps\\Respiro.exe" --hidden')
+    assert autostart_win.enable(reg, command='"C:\\Apps\\Stillpoint.exe" --hidden')
     assert autostart_win.is_enabled(reg)
     writes = [c for c in reg.calls if c[0] in ("write", "delete")]
     assert writes and all(c[1] == HKCU for c in writes)
     assert all(c[2] == autostart_win.RUN_KEY for c in writes)
     assert all(c[3] == autostart_win.VALUE_NAME for c in writes)
-    assert list(reg.store.values()) == ['"C:\\Apps\\Respiro.exe" --hidden']
+    assert list(reg.store.values()) == ['"C:\\Apps\\Stillpoint.exe" --hidden']
     assert autostart_win.disable(reg)
     assert not autostart_win.is_enabled(reg) and reg.store == {}
     assert autostart_win.disable(reg)                 # idempotent: no value, no error
 
 
 def test_autostart_command_always_starts_hidden():
-    frozen = autostart_win.launch_command(r"C:\Program Files\Respiro\Respiro.exe", frozen=True)
-    assert frozen == '"C:\\Program Files\\Respiro\\Respiro.exe" --hidden'
-    script = autostart_win.launch_command("C:\\Python\\pythonw.exe", frozen=False, entry="-m respiro.win.app_win")
-    assert script.endswith('-m respiro.win.app_win --hidden')
+    frozen = autostart_win.launch_command(r"C:\Program Files\Stillpoint\Stillpoint.exe", frozen=True)
+    assert frozen == '"C:\\Program Files\\Stillpoint\\Stillpoint.exe" --hidden'
+    script = autostart_win.launch_command("C:\\Python\\pythonw.exe", frozen=False, entry="-m stillpoint.win.app_win")
+    assert script.endswith('-m stillpoint.win.app_win --hidden')
     exe, rest = script.split('" ', 1)          # first argument only, and it is quoted
     assert exe.startswith('"') and exe[1:].endswith("pythonw.exe")
     assert " " not in exe[1:].replace(" ", " ", 1) or chr(92) in exe
@@ -584,8 +584,8 @@ def test_director_brakes_heavy_background_only_under_pressure_and_releases_in_fr
 
 
 def test_director_reuses_linux_rules_shape():
-    assert director_win.RULES_SOURCE == "respiro.director"
-    from respiro.director import Decisao, Regras
+    assert director_win.RULES_SOURCE == "stillpoint.director"
+    from stillpoint.director import Decisao, Regras
     assert isinstance(Decisao, type) and issubclass(director_win.Decisao, Decisao)
     assert director_win.Regras is Regras
     fields = set(inspect.signature(director_win.Regras).parameters)
@@ -610,7 +610,7 @@ def test_ui_strings_are_reviewable():
     Values come in two kinds: full sentences and lowercase fragments that land inside a
     larger line (a legend, a pill), so capitalisation is checked per prefix, not per value.
     """
-    from respiro.win.ui_win import STRINGS_EN
+    from stillpoint.win.ui_win import STRINGS_EN
     assert isinstance(STRINGS_EN, dict) and len(STRINGS_EN) > 40
     for key, value in STRINGS_EN.items():
         assert value, f"{key} is empty"
@@ -623,7 +623,7 @@ def test_ui_strings_are_reviewable():
 
 
 def test_row_button_and_gauge_helpers():
-    from respiro.win import ui_win
+    from stillpoint.win import ui_win
     assert ui_win.row_button({"frozen": True})[1] == "resume"
     assert ui_win.row_button({"brake": True})[1] == "release"
     assert ui_win.row_button({"protected": True})[1] == "unprotect"
@@ -649,8 +649,8 @@ def test_tray_states_match_gauge():
 
 
 def test_ui_imports_without_qtside6():
-    import respiro.win.ui_win  # noqa: F401
-    import respiro.win.tray_win  # noqa: F401
+    import stillpoint.win.ui_win  # noqa: F401
+    import stillpoint.win.tray_win  # noqa: F401
 
 
 # ════════════════════════════ optional: real Qt widgets, if installed ════════════════════════════
@@ -659,7 +659,7 @@ def test_ui_imports_without_qtside6():
 def test_window_builds_offscreen_on_the_simulation():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
-    from respiro.win import ui_win
+    from stillpoint.win import ui_win
     app = QApplication.instance() or QApplication([])
     api = sim_win.demo_api()
     m = api.manager()

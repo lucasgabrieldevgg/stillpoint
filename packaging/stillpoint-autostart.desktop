@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Stillpoint
+Comment=Open Stillpoint with the session
+Exec=stillpoint
+Icon=stillpoint
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;GNOME;KDE;LXQt;MATE;Cinnamon;

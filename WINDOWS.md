@@ -1,13 +1,13 @@
-# Respiro on Windows
+# Stillpoint on Windows
 
-Respiro watches how close a machine is to choking and takes small, reversible steps to let
+Stillpoint watches how close a machine is to choking and takes small, reversible steps to let
 it breathe. The Linux app applies real memory pressure controls from the kernel's cgroup v2
 (`memory.low`, `memory.high`, PSI). Windows offers nothing equivalent, so this port does the
 honest version: it measures what Windows exposes, and it acts on CPU scheduling, priority,
 the working set and (optionally) suspension. Everything it does can be undone from the same
 running instance.
 
-The port lives in `respiro/win/` and speaks English. It does not touch the Linux modules.
+The port lives in `stillpoint/win/` and speaks English. It does not touch the Linux modules.
 
 ## What really works
 
@@ -36,17 +36,17 @@ The port lives in `respiro/win/` and speaks English. It does not touch the Linux
 - **No `memory.high`.** Braking slows CPU use; it does not cap memory. A leaking app keeps
   leaking.
 - **`EmptyWorkingSet` is best effort.** It asks Windows to page out an app's working set. The
-  freed pages may come back on the next use, and Respiro cannot verify the trim helped.
+  freed pages may come back on the next use, and Stillpoint cannot verify the trim helped.
   `SetSystemFileCacheSize` is deliberately not used: it is global and needs admin rights.
 - **EcoQoS needs Windows 10 1607+** and can be overridden by policy or by the power plan. When
   it is unavailable, braking still lowers priority.
-- **`NtSuspendProcess` is undocumented.** It is stable in practice but not a contract. Respiro
+- **`NtSuspendProcess` is undocumented.** It is stable in practice but not a contract. Stillpoint
   refuses to suspend anything that has a visible window, any shell or interpreter, and any
   Electron/Chromium app (Chrome, Edge, Teams, Slack, Discord...), because suspending those
   hangs windows or breaks IPC.
 - **FileDescription is taken from the first language translation** the version resource lists.
   Localised installs may show a translated name.
-- **Suspend baselines are approximate.** Before suspending, Respiro reads the thread suspend
+- **Suspend baselines are approximate.** Before suspending, Stillpoint reads the thread suspend
   count so that one resume undoes exactly one pause. Threads created later inherit the count.
 - **Single instance** uses a named mutex. A second launch asks the running window to show
   itself; it cannot pass its command line to the existing instance.
@@ -54,22 +54,22 @@ The port lives in `respiro/win/` and speaks English. It does not touch the Linux
 ## Running it
 
 ```bat
-python -m respiro.win.app_win            :: normal start (window + tray)
-python -m respiro.win.app_win --hidden   :: start in the tray, no window (used at login)
-python -m respiro.win.app_win --demo     :: simulated desktop, no Win32 calls beyond measurement
-python -m respiro.win.app_win --dry-run  :: real measurements, simulated actions
-python -m respiro.win.app_win --diagnose :: print what the machine supports, then exit
+python -m stillpoint.win.app_win            :: normal start (window + tray)
+python -m stillpoint.win.app_win --hidden   :: start in the tray, no window (used at login)
+python -m stillpoint.win.app_win --demo     :: simulated desktop, no Win32 calls beyond measurement
+python -m stillpoint.win.app_win --dry-run  :: real measurements, simulated actions
+python -m stillpoint.win.app_win --diagnose :: print what the machine supports, then exit
 ```
 
 On Linux those commands print that this port runs on Windows and exit with code 2.
 
 Requirements: Python 3.10+ and `pip install --user PySide6`. Inter is fetched at first start
-into `%LOCALAPPDATA%\Respiro\fonts`; until then the UI uses Segoe UI. No font is bundled.
+into `%LOCALAPPDATA%\Stillpoint\fonts`; until then the UI uses Segoe UI. No font is bundled.
 
 ## Open at login
 
 "Open at login" writes one value under
-`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, named `Respiro`, holding the
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, named `Stillpoint`, holding the
 executable path plus `--hidden`. It never touches `HKEY_LOCAL_MACHINE`, the Startup folder or
 the Task Scheduler, and it needs no administrator rights. Turning it off deletes only that
 value.
@@ -78,10 +78,10 @@ value.
 
 ```bat
 pip install --user pyinstaller PySide6
-pyinstaller --noconsole --onefile --name Respiro respiro/win/app_win.py
+pyinstaller --noconsole --onefile --name Stillpoint stillpoint/win/app_win.py
 ```
 
-The result is `dist\Respiro.exe`. `--noconsole` matters: without it a console window opens and
+The result is `dist\Stillpoint.exe`. `--noconsole` matters: without it a console window opens and
 closing it kills the tray icon. When frozen, the login entry stores the exe path instead of the
 module invocation, which the app detects automatically.
 
@@ -92,7 +92,7 @@ python tests\test_win_port.py        :: plain runner, no pytest needed
 python -m pytest tests\test_win_port.py -q
 ```
 
-The suite runs on any OS. It replaces the Win32 layer with `respiro/win/sim_win.py` (a
+The suite runs on any OS. It replaces the Win32 layer with `stillpoint/win/sim_win.py` (a
 deterministic simulated desktop that refuses protected processes the way Windows does) and
 asserts the exact calls the manager made: priority classes before and after, EcoQoS flags,
 trims, suspensions and undo order. Tests that need PySide6 skip themselves when it is absent.

@@ -46,7 +46,7 @@ token-economy        read the map, then one file, not the pack
 professions/          projects-product, code-engineering, testing-qa, security, ai-agents
 ```
 
-Two of those laws changed concrete decisions:
+Three of those laws changed concrete decisions:
 
 - **Law 3 (approval at consequential boundaries).** The idea of tuning `vm.swappiness`,
   zram and disk readahead was researched, costed and then **not** done: it needs root,

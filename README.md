@@ -117,10 +117,11 @@ their own confirmation dialog, backups and undo — a next step, not a hidden de
 ## Layout
 
 ```
-stillpoint/            Linux app (GTK 3): collector, manager, director, ui, tray, theme
-stillpoint/win/        Windows port (PySide6): same four layers, Win32 through ctypes
+stillpoint/          Linux app (GTK 3): collector, manager, director, ui, tray, theme
+stillpoint/win/      Windows port (PySide6): same four layers, Win32 through ctypes
 packaging/          launcher, .desktop files, user installer, icon
-tests/              Windows port tests (simulated Win32, run on any OS)
+tests/              safety rules (essentials, guide) + Windows port (simulated Win32)
+docs/               screenshots, and how the reference pack (ATLAS) was used to build this
 WINDOWS.md          honest Windows status
 AGENTS.md           the rules this codebase is written by
 ```

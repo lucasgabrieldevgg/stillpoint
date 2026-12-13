@@ -9,7 +9,7 @@ description = "Memory pressure manager: protects the app in focus, brakes heavy 
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Márcia", email = "lucasgabrieldevgg@users.noreply.github.com" }]
+authors = [{ name = "Lucas Gabriel", email = "lucasgabrieldevgg@users.noreply.github.com" }]
 keywords = ["memory", "cgroup", "psi", "linux", "xfce", "performance", "system"]
 classifiers = [
   "Environment :: X11 Applications :: GTK",

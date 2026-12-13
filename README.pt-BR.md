@@ -10,10 +10,32 @@ Essencial por padrão: servidores de áudio e entrada, painel, sessão, terminal
 
 ## Baixar
 
-Ainda não há release empacotada — nada de `.exe` nem AppImage por enquanto. O que dá para
-baixar hoje é o código-fonte, e ele roda como está:
+**Release mais recente: v0.1.2** — instaladores prontos, sem precisar de Python:
 
-**Linux** — baixe, descompacte e instale (sem root, instala em `~/.local`):
+**Windows** — baixe e execute o `.exe`:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
+
+**Linux** — baixe o tarball, descompacte e instale (sem root, instala em `~/.local`):
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
+
+```bash
+tar -xzf stillpoint-v0.1.2-linux.tar.gz && cd stillpoint-*-linux
+./packaging/install.sh
+stillpoint
+```
+
+Todas as releases:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases
+
+Aviso honesto: o `.exe` do Windows ainda não foi testado numa máquina Windows de
+verdade e, como não tem assinatura digital, o SmartScreen pode avisar sobre editor
+desconhecido na primeira abertura. Leia [WINDOWS.md](WINDOWS.md) para saber exatamente
+o que funciona e o que é estimativa.
+
+Prefere rodar a partir do código-fonte? Baixe, descompacte e instale:
 
 https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
 
@@ -23,9 +45,7 @@ unzip stillpoint-main.zip && cd stillpoint-main
 stillpoint
 ```
 
-**Windows** — o mesmo download, e rode o porte PySide6 a partir do código:
-
-https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+Windows a partir do código (porte PySide6):
 
 ```bat
 pip install --user PySide6
@@ -34,12 +54,6 @@ python -m stillpoint.win.app_win
 
 Para gerar um `Stillpoint.exe` de arquivo único você mesmo (no Windows):
 `pyinstaller --noconsole --onefile --name Stillpoint stillpoint/win/app_win.py`.
-O porte Windows ainda não foi testado numa máquina Windows de verdade — leia
-[WINDOWS.md](WINDOWS.md) para saber exatamente o que funciona e o que é estimativa.
-
-Os binários empacotados, quando existirem, serão publicados aqui:
-
-https://github.com/lucasgabrieldevgg/stillpoint/releases
 
 ## O que ele realmente muda
 

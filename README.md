@@ -18,10 +18,31 @@ than before, Stillpoint releases it and stops itself for ten minutes.
 
 ## Download
 
-There is no packaged release yet — no `.exe`, no AppImage. What you can download today is
-the source, and it runs as-is:
+**Latest release: v0.1.2** — ready-to-use installers, no Python needed:
 
-**Linux** — download, unzip, install (no root, installs to `~/.local`):
+**Windows** — download and run the `.exe`:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
+
+**Linux** — download the tarball, extract and install (no root, installs to `~/.local`):
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
+
+```bash
+tar -xzf stillpoint-v0.1.2-linux.tar.gz && cd stillpoint-*-linux
+./packaging/install.sh
+stillpoint
+```
+
+All releases:
+
+https://github.com/lucasgabrieldevgg/stillpoint/releases
+
+Honest warning: the Windows `.exe` has not been tested on a real Windows machine yet,
+and because it is not digitally signed, SmartScreen may warn about an unknown publisher
+on first run. Read [WINDOWS.md](WINDOWS.md) for exactly what works and what is estimated.
+
+Prefer running from source? Download, unzip, install:
 
 https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
 
@@ -31,9 +52,7 @@ unzip stillpoint-main.zip && cd stillpoint-main
 stillpoint
 ```
 
-**Windows** — same download, then run the PySide6 port from source:
-
-https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+Windows from source (PySide6 port):
 
 ```bat
 pip install --user PySide6
@@ -42,12 +61,6 @@ python -m stillpoint.win.app_win
 
 To build a single-file `Stillpoint.exe` yourself (on Windows):
 `pyinstaller --noconsole --onefile --name Stillpoint stillpoint/win/app_win.py`.
-The Windows port has not been tested on a real Windows machine yet — read
-[WINDOWS.md](WINDOWS.md) for exactly what works and what is estimated.
-
-Packaged binaries, when they exist, will be published here:
-
-https://github.com/lucasgabrieldevgg/stillpoint/releases
 
 ## What it really changes
 

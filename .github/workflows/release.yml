@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install "PySide6>=6.5" pyinstaller
+
+      - name: Run Windows port tests
+        run: python tests/test_win_port.py
+
+      - name: Build executable with PyInstaller
+        run: >-
+          pyinstaller --onefile --windowed
+          --name "Stillpoint-${{ github.ref_name }}-windows-x64"
+          stillpoint/win/app_win.py
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/*.exe
+
+  linux:
+    name: Linux tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create Linux tarball
+        run: >-
+          tar -czf "stillpoint-${{ github.ref_name }}-linux.tar.gz"
+          stillpoint packaging README.md README.pt-BR.md
+          LICENSE WINDOWS.md pyproject.toml
+
+      - name: Upload Linux tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-tarball
+          path: stillpoint-*-linux.tar.gz
+
+  release:
+    name: Attach assets to GitHub Release
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Upload assets to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" artifacts/* --clobber

@@ -167,7 +167,7 @@ stillpoint/          Linux app (GTK 3): collector, manager, director, ui, tray, 
 stillpoint/win/      Windows port (PySide6): same four layers, Win32 through ctypes
 packaging/          launcher, .desktop files, user installer, icon
 tests/              safety rules (essentials, guide) + Windows port (simulated Win32)
-docs/               screenshots, and how the reference pack (ATLAS) was used to build this
+docs/               screenshots
 WINDOWS.md          honest Windows status
 AGENTS.md           the rules this codebase is written by
 ```

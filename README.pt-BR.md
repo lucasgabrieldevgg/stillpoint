@@ -14,11 +14,11 @@ Essencial por padrão: servidores de áudio e entrada, painel, sessão, terminal
 
 **Windows** — baixe e execute o `.exe`:
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
+https://github.com/lucsdevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
 
 **Linux** — baixe o tarball, descompacte e instale (sem root, instala em `~/.local`):
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
+https://github.com/lucsdevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
 
 ```bash
 tar -xzf stillpoint-v0.1.2-linux.tar.gz && cd stillpoint-*-linux
@@ -28,7 +28,7 @@ stillpoint
 
 Todas as releases:
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases
+https://github.com/lucsdevgg/stillpoint/releases
 
 Aviso honesto: o `.exe` do Windows ainda não foi testado numa máquina Windows de
 verdade e, como não tem assinatura digital, o SmartScreen pode avisar sobre editor
@@ -37,7 +37,7 @@ o que funciona e o que é estimativa.
 
 Prefere rodar a partir do código-fonte? Baixe, descompacte e instale:
 
-https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+https://github.com/lucsdevgg/stillpoint/archive/refs/heads/main.zip
 
 ```bash
 unzip stillpoint-main.zip && cd stillpoint-main
@@ -76,7 +76,7 @@ O medidor não é "RAM livre" (número que mente no Linux). É **pressão de mem
 Requer Python 3, GTK 3 e Cairo — pacotes que o desktop já traz no Linux Mint, Ubuntu, Debian, Fedora e Arch (`python3-gi`, `python3-cairo`).
 
 ```bash
-git clone https://github.com/lucasgabrieldevgg/stillpoint.git && cd stillpoint
+git clone https://github.com/lucsdevgg/stillpoint.git && cd stillpoint
 ./packaging/install.sh              # instala em ~/.local, adiciona entrada no menu
 ./packaging/install.sh --autostart  # também abre com a sessão
 stillpoint                          # executar

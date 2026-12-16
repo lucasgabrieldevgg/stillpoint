@@ -22,11 +22,11 @@ than before, Stillpoint releases it and stops itself for ten minutes.
 
 **Windows** — download and run the `.exe`:
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
+https://github.com/lucsdevgg/stillpoint/releases/download/v0.1.2/Stillpoint-v0.1.2-windows-x64.exe
 
 **Linux** — download the tarball, extract and install (no root, installs to `~/.local`):
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
+https://github.com/lucsdevgg/stillpoint/releases/download/v0.1.2/stillpoint-v0.1.2-linux.tar.gz
 
 ```bash
 tar -xzf stillpoint-v0.1.2-linux.tar.gz && cd stillpoint-*-linux
@@ -36,7 +36,7 @@ stillpoint
 
 All releases:
 
-https://github.com/lucasgabrieldevgg/stillpoint/releases
+https://github.com/lucsdevgg/stillpoint/releases
 
 Honest warning: the Windows `.exe` has not been tested on a real Windows machine yet,
 and because it is not digitally signed, SmartScreen may warn about an unknown publisher
@@ -44,7 +44,7 @@ on first run. Read [WINDOWS.md](WINDOWS.md) for exactly what works and what is e
 
 Prefer running from source? Download, unzip, install:
 
-https://github.com/lucasgabrieldevgg/stillpoint/archive/refs/heads/main.zip
+https://github.com/lucsdevgg/stillpoint/archive/refs/heads/main.zip
 
 ```bash
 unzip stillpoint-main.zip && cd stillpoint-main
@@ -94,7 +94,7 @@ Requires Python 3, GTK 3 and Cairo — packages the desktop already ships on Lin
 Ubuntu, Debian, Fedora and Arch (`python3-gi`, `python3-cairo`).
 
 ```bash
-git clone https://github.com/lucasgabrieldevgg/stillpoint.git && cd stillpoint
+git clone https://github.com/lucsdevgg/stillpoint.git && cd stillpoint
 ./packaging/install.sh              # installs to ~/.local, adds a menu entry
 ./packaging/install.sh --autostart  # also opens with the session
 stillpoint                          # run it
